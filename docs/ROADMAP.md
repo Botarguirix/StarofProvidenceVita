@@ -79,6 +79,8 @@ Palanca izquierda mover · palanca derecha apuntar y disparar · L esquivar · R
 
 ## Scripts en nativo y menú MODS (23-12-2026)
 - 🖥️ AOT (`vsaot`, solo VPK personal): 6218 de 6220 scripts. Huellas iguales que interpretando: guardar/continuar 75+60 completas; tres recorridos de pisos 72/90/93 (cortados por tiempo).
-- ⬜ Vita: compilar `sop-p9` y medir la entrada de piso. Sin medir, no se sabe cuánto mejora.
+- 🎮 Vita (PCH-1001, 444/222 MHz), `sop-p8` contra `sop-p10` (nativo): la salida de piso NO mejora. Sin nativo 287–589 ms (12 salidas, dos pasadas del mismo binario);
+  nativo 250–426 ms (6 salidas). Continuar: 349/330 → 272 ms (una muestra). Lógica media jugando 5,0 → 4,4 ms. RAM libre 117 → 87 MB. Sin cuelgues en ~2 min de juego.
+  Los pisos del piloto no son idénticos entre pasadas. **Decidido: desactivado por defecto** (`VS_AOT=OFF`; se activa con `-DVS_AOT=ON`). `sop-p9` no valía como nativo: llevaba el eboot viejo (ahora `vpk_personal.py` lo comprueba).
 - 🖥️ MODS (SELECT): Fuente (original, 4 del sistema, 15 TTF), tamaño del texto, panel trasero. Quitadas opciones de otro juego. ⬜ Vita.
 - Los atajos escritos a mano pasan a `motor/src/nativos_personal.inc` (fuera del repositorio).

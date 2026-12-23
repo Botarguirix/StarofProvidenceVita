@@ -14,7 +14,7 @@ option(VS_PUBLICO "Build publico: sin codigo traducido ni atajos del juego" OFF)
 if(VS_PUBLICO)
     set(VS_AOT OFF CACHE BOOL "" FORCE)
 endif()
-option(VS_AOT "Compilar los scripts del juego a codigo nativo (build/aot_gen)" ON)
+option(VS_AOT "Compilar los scripts del juego a codigo nativo (build/aot_gen). Apagado: en la Vita no quita los parones y gasta 30 MB de RAM" OFF)
 set(VS_AOT_DIR "${CMAKE_SOURCE_DIR}/../build/aot_gen" CACHE PATH "Carpeta con el codigo AOT generado por vsaot")
 set(AOT_DIR ${VS_AOT_DIR})
 # Solo herramientas de PC (vsconv, vsaot, vsdinfo), sin el runner de PC ni SDL2: lo usa tools/build_aot_vpk.sh

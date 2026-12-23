@@ -3,6 +3,8 @@ Uso: python tools/vpk_personal.py salida.vpk"""
 import shutil, sys, zipfile
 from pathlib import Path
 R = Path(__file__).resolve().parents[1]; out = Path(sys.argv[1]); shutil.copyfile(R / 'build/vita/vsvita.vpk', out)
+with zipfile.ZipFile(out) as z:   # CMake dejó una vez un VPK viejo: comprobar que lleva el eboot recién compilado
+    assert z.read('eboot.bin') == (R / 'build/vita/eboot.bin').read_bytes(), 'vsvita.vpk está viejo: borra build/vita/vsvita.vpk.out y vuelve a compilar'
 n = 0
 with zipfile.ZipFile(out, 'a') as z:
     ya = set(z.namelist())
