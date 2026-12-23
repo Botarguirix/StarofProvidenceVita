@@ -1,0 +1,17 @@
+# Nada del juego ni derivado de el
+work/
+build/
+decomp/
+*.win
+*.exe
+*.dll
+*.ogg
+*.vpk
+tools/local.env
+__pycache__/
+
+# Codigo derivado del juego (solo VPK personal)
+motor/src/nativos_personal.inc
+motor/**/sce_sys_personal/
+*.d13
+*.log
