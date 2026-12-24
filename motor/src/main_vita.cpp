@@ -427,7 +427,7 @@ int main(int, char**) {
         vs::gVsdClock = []() { return sceKernelGetProcessTimeWide() / 1000.0; };
         bootMark("leyendo game.vsd");
         if (!tmp.load(dataDir + "/game.vsd", err)) {
-            showError("No se encuentran los datos del juego.\n\nConviertelos en tu PC con tu copia original\n(tools/convertir.py) y copia las carpetas\nvsdata y game a ux0:data/starofprovidence/\n\n(" + err + ")");
+            showError("No se encuentran los datos del juego.\n\nConviertelos en tu PC con tu copia original\n(CONVERTIR.bat) y copia las carpetas\nvsdata y game a ux0:data/starofprovidence/\n\n(" + err + ")");
             sceKernelExitProcess(0); return 0;
         }
         // texturas DXT (.vdx): ~190 MB todas; el resto de la memoria de vitaGL queda para buffers
@@ -478,23 +478,6 @@ int main(int, char**) {
     if (th >= 0) sceKernelStartThread(th, 0, nullptr);
 
     vs::logf("[gfx] escenas por frame de las superficies: %d%c", fboScenes, 10);
-    // Depuracion: save/warp.txt con lineas "SALA FRAMES DESTINO" = room_goto(DESTINO) tras FRAMES frames en SALA
-    // (como --warp en PC; sirve para medir entradas a salas con vita-agent sin jugar hasta ellas)
-    // Opcional "SALA FRAMES DESTINO X Y": 30 frames despues de llegar a DESTINO pone al jugador en (X, Y) (23-11: subir al tren)
-    struct Warp { std::string from; int delay; std::string to; double x = -1, y = -1; int posAt = -1; };
-    std::vector<Warp> warps;
-    if (FILE* wf = std::fopen((saveDir + "/warp.txt").c_str(), "r")) {
-        char line[512];
-        while (std::fgets(line, sizeof line, wf)) {
-            char a[128], c[128]; int dl; double x, y;
-            int n = std::sscanf(line, "%127s %d %127s %lf %lf", a, &dl, c, &x, &y);
-            if (n >= 3) { Warp w{a, dl, c}; if (n == 5) { w.x = x; w.y = y; } warps.push_back(w); }
-        }
-        std::fclose(wf);
-        vs::logf("[warp] %d saltos de depuracion cargados de save/warp.txt\n", (int)warps.size());
-    }
-    int ejercito = 0; if (FILE* ef = std::fopen((saveDir + "/ejercito").c_str(), "r")) { if (std::fscanf(ef, "%d", &ejercito) != 1) ejercito = 0; std::fclose(ef); }   // prueba: como VS_EJERCITO en PC (N de cada uno de los 4 primeros tipos, con warp.txt)
-    int roomEnterFrame = 0, lastRoom = -1;
     vs::gFontOpen = vitaFontOpen; vs::gFontGlyph = vitaFontGlyph;
     vs::gFontCachePath = dataDir + "/fuente_sistema.cache";   // atlas de la fuente del sistema, generado en esta consola
     vs::debugTourInit(game, saveDir);   // save/tour.txt, stress.txt, godmode (pruebas de rendimiento)
@@ -542,27 +525,6 @@ int main(int, char**) {
     game.in.gpConnected = true;
     uint64_t fpsT = sceKernelGetProcessTimeWide(); int fpsFrames = 0;
     while (!game.endRequested) {
-        if (!warps.empty()) {
-            if (game.room != lastRoom) { lastRoom = game.room; roomEnterFrame = game.frame; }
-            if (ejercito > 0) {
-                static int vm = -2; if (vm == -2) { vm = -1; for (size_t k = 0; k < game.d.varNames.size(); k++) if (game.d.varNames[k] == "minions_stored") vm = (int)k; }
-                for (auto& w : warps) if (vm >= 0 && game.room >= 0 && game.d.rooms[game.room].name == w.from) for (int k = 0; k < 4; k++) game.globals[vm].set(0, k, vs::Value((double)ejercito));
-            }
-            for (auto& w : warps)
-                if (w.delay >= 0 && game.d.rooms[game.room].name == w.from && game.frame - roomEnterFrame == w.delay) {
-                    // como el juego al reintentar: fuera el controlador de sonido (hay uno por capitulo y saltando entre capitulos se acumulaban)
-                    { auto it = game.d.objByName.find("obj_sound_controller"); if (it != game.d.objByName.end()) { std::vector<Instance*> q = game.instancesOf(it->second); for (Instance* sc : q) game.destroyInstance(sc, false); } audio::stopAll(); }
-                    for (size_t r = 0; r < game.d.rooms.size(); r++) if (game.d.rooms[r].name == w.to) game.pendingRoom = (int)r;
-                    w.delay = -1; if (w.x >= 0) w.posAt = 0;
-                }
-            for (auto& w : warps)
-                if (w.posAt >= 0 && game.d.rooms[game.room].name == w.to && game.frame - roomEnterFrame == 30) {
-                    for (size_t o = 0; o < game.d.objects.size(); o++) if (game.d.objects[o].name == "obj_player")
-                        for (auto* in : game.instancesOf((int)o)) { in->x = w.x; in->y = w.y; vs::geomTouchObj(in->obj); vs::gGeomEpoch++; }
-                    vs::logf("[warp] jugador en %.0f, %.0f (%s)\n", w.x, w.y, w.to.c_str());
-                    w.posAt = -1;
-                }
-        }
         SceCtrlData pad{}; sceCtrlPeekBufferPositive(0, &pad, 1);
         uint32_t b = pad.buttons;
         {   // lectura extendida (L1/R1/L3/R3): el agente de pruebas inyecta L y R ahi (24-11: no llegaban por la normal)
@@ -579,13 +541,21 @@ int main(int, char**) {
             if (padlog && b != lastRaw) { lastRaw = b; vs::logf("[mando] botones 0x%08X (normal 0x%08X)\n", (unsigned)b, (unsigned)pad.buttons); }
         }
         vs::giroPaso(game);
-        // el giro de la cruceta no cambia mientras hay una direccion pulsada: al elegir vertical en el menu, esa misma
-        // pulsacion no cuenta como otra direccion (el cursor saltaba una fila)
-        static int giro = 0; if (!(b & (SCE_CTRL_UP | SCE_CTRL_RIGHT | SCE_CTRL_DOWN | SCE_CTRL_LEFT))) giro = vs::gMods.vertical;
-        if (giro) {   // vertical: la cruceta se gira para que "arriba" siga siendo arriba en la imagen
-            static const uint32_t phys[4] = {SCE_CTRL_UP, SCE_CTRL_RIGHT, SCE_CTRL_DOWN, SCE_CTRL_LEFT};
-            uint32_t nb = b & ~(SCE_CTRL_UP | SCE_CTRL_RIGHT | SCE_CTRL_DOWN | SCE_CTRL_LEFT);
-            for (int k = 0; k < 4; k++) if (b & phys[(k + (giro == 1 ? 1 : 3)) % 4]) nb |= phys[k];
+        // Modo vertical: la cruceta y los botones de la derecha se giran con la imagen ("arriba" y el boton de abajo del
+        // rombo siguen siendo los mismos a la vista); START, SELECT, L y R no cambian. El giro no cambia mientras hay un
+        // boton pulsado: al elegir vertical en el menu, esa misma pulsacion no cuenta como otro boton.
+        static const uint32_t cruceta[4] = {SCE_CTRL_UP, SCE_CTRL_RIGHT, SCE_CTRL_DOWN, SCE_CTRL_LEFT};   // en el sentido del reloj
+        static const uint32_t rombo[4] = {SCE_CTRL_TRIANGLE, SCE_CTRL_CIRCLE, SCE_CTRL_CROSS, SCE_CTRL_SQUARE};
+        static int giro = 0;
+        uint32_t girables = 0; for (int k = 0; k < 4; k++) girables |= cruceta[k] | rombo[k];
+        if (!(b & girables)) giro = vs::gMods.vertical;
+        if (giro) {   // 1 = cruceta abajo (consola girada a la izquierda), 2 = cruceta arriba (a la derecha)
+            uint32_t nb = b & ~girables;
+            for (int k = 0; k < 4; k++) {
+                const int f = (k + (giro == 1 ? 1 : 3)) % 4;
+                if (b & cruceta[f]) nb |= cruceta[k];
+                if (b & rombo[f]) nb |= rombo[k];
+            }
             b = nb;
         }
         bool* g = game.in.gpBtn;
@@ -612,11 +582,11 @@ int main(int, char**) {
         // pantalla. Nunca dos seguidos. Asi el juego sigue a 60 pasos por segundo en vez de ir a camara lenta.
         bool discard = gDrawSkip && discardNext;
         gfx::setDiscard(discard);
-        uint32_t cb = 0;   // menus: SELECT abre MODS, SELECT + L + R abre TRUCOS
+        uint32_t cb = 0;   // menus: SELECT abre MODS
         if (b & SCE_CTRL_UP) cb |= 1; if (b & SCE_CTRL_DOWN) cb |= 2; if (b & SCE_CTRL_LEFT) cb |= 4; if (b & SCE_CTRL_RIGHT) cb |= 8;
         if (b & SCE_CTRL_CROSS) cb |= 16; if (b & SCE_CTRL_CIRCLE) cb |= 32; if (b & SCE_CTRL_SELECT) cb |= 64;
         if (b & SCE_CTRL_LTRIGGER) cb |= 128; if (b & SCE_CTRL_RTRIGGER) cb |= 256;
-        const bool cheatPause = vs::cheatsInput(game, cb);   // menu MODS / TRUCOS abierto: el juego se pausa y no recibe el mando
+        const bool cheatPause = vs::cheatsInput(game, cb);   // menu abierto: el juego se pausa y no recibe el mando
         uint64_t t0 = sceKernelGetProcessTimeWide();
         if (!cheatPause) {
             vs::keysApplyPad(game); vs::guionMando(game, saveDir); vs::botPaso(game);

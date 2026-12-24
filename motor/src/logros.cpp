@@ -75,6 +75,17 @@ void overlayRect(float x1, float y1, float x2, float y2, uint32_t bgr, float alp
 void overlayText(Game& g, double x, double y, const std::string& s, double scale, uint32_t bgr, double alpha);
 struct Toast { std::string name; const char* icon; std::string id; };
 static std::vector<Toast> gToastQueue; static int gToastFrames = 0;
+// Menus y avisos del port con el aspecto del juego: la zona que ocupa su vista (240x294 en unidades del juego) y su fuente
+void juegoZona(float& ox, float& oy, float& e) { int w, h; overlaySize(w, h); e = std::min(w / 240.f, h / 294.f); ox = (w - 240 * e) * 0.5f; oy = (h - 294 * e) * 0.5f; }
+void juegoTexto(Game& g, float x, float y, const std::string& s, uint32_t col, int ha, float esc, float a) {
+    static int vf = -2; if (vf == -2) { vf = -1; for (size_t v = 0; v < g.d.varNames.size(); v++) if (g.d.varNames[v] == "font_nes") vf = (int)v; }
+    const int f = g.fontCur, h = g.drawHalign, va = g.drawValign;
+    if (vf >= 0 && g.globals.count(vf)) { const int id = (int)g.globals[vf].num(); g.fontCur = id >= 1000 ? id - 1000 : id; }   // como draw_set_font
+    g.drawHalign = ha; g.drawValign = 0;
+    std::string t = s; for (char& c : t) { if (c >= 'A' && c <= 'Z') c += 32; else if (c == '#') c = ' '; }
+    g.drawText(x, y, t, esc, esc, 0, col, col, col, col, a, -1, -1);
+    g.fontCur = f; g.drawHalign = h; g.drawValign = va;
+}
 void logrosToastPush(const std::string& name, const char* icon, const std::string& id = "") { gToastQueue.push_back({name, icon, id}); }
 // Icono de Steam del logro (tools/logros_iconos.py): <vsdata>/logros/<id>.png o <id>_gris.png. -1 si no esta.
 int logroIconTex(Game& g, const std::string& id, bool have) {
@@ -118,28 +129,13 @@ bool logrosOverlay(Game& g) {
     overlayBegin(g);
     int W, H; overlaySize(W, H);
     float a = gToastFrames > 220 ? (240 - gToastFrames) / 20.f : gToastFrames < 20 ? gToastFrames / 20.f : 1.f;
-    float x0 = W * 0.5f - 230, x1 = W * 0.5f + 230, y0 = 10, y1 = 66;
-    overlayRect(x0, y0, x1, y1, 0x201010, 0.9f * a);
-    overlayRect(x0, y0, x1, y0 + 3, 0x00CCFF, a);
-    // icono a la izquierda (cuadro de 48 px): sprite del jefe o personaje, o un trofeo dibujado
-    float ix = x0 + 8, iy = y0 + 6, is = 46;
-    overlayRect(ix, iy, ix + is, iy + is, 0x403020, 0.9f * a);
-    int spr = iconSprite(g, t.icon);
-    if (logroIconDraw(g, t.id, true, ix + 1, iy + 1, is - 2, a)) {
-    } else if (spr >= 0 && spr < (int)g.sprites.size() && g.sprites[spr].w > 0 && g.sprites[spr].h > 0) {
-        const RSprite& rs = g.sprites[spr];
-        double sc = std::min((is - 4) / (double)rs.w, (is - 4) / (double)rs.h);
-        double cx = ix + is * 0.5, cy = iy + is * 0.5;
-        g.drawSpriteFrame(spr, 0, cx - (rs.w * 0.5 - rs.ox) * sc, cy - (rs.h * 0.5 - rs.oy) * sc, sc, sc, 0, 0xFFFFFF, a);
-    } else {   // trofeo: copa, asas, pie y base en dorado
-        uint32_t gold = 0x20B8F0;
-        overlayRect(ix + 13, iy + 8, ix + 33, iy + 24, gold, a);
-        overlayRect(ix + 8, iy + 10, ix + 13, iy + 18, gold, a); overlayRect(ix + 33, iy + 10, ix + 38, iy + 18, gold, a);
-        overlayRect(ix + 20, iy + 24, ix + 26, iy + 32, gold, a);
-        overlayRect(ix + 14, iy + 32, ix + 32, iy + 37, gold, a);
-    }
-    overlayText(g, x0 + 66, y0 + 8, "¡Logro desbloqueado!", 0.4, 0x00CCFF, a);
-    overlayText(g, x0 + 66, y0 + 30, name, 0.45, 0xFFFFFF, a);
+    float ox, oy, e; juegoZona(ox, oy, e);
+    auto R = [&](float x1, float y1, float x2, float y2, uint32_t c) { overlayRect(ox + x1 * e, oy + y1 * e, ox + x2 * e, oy + y2 * e, c, a); };
+    R(14, 4, 226, 34, 0x000080); R(16, 6, 224, 32, 0x100000);
+    logroIconDraw(g, t.id, true, ox + 19 * e, oy + 9 * e, 20 * e, a);
+    juegoTexto(g, ox + 44 * e, oy + 10 * e, gMods.lang == 1 ? "logro desbloqueado" : "achievement unlocked", 0x40A0FF, 0, e, a);
+    juegoTexto(g, ox + 44 * e, oy + 21 * e, name.size() > 22 ? name.substr(0, 21) + "." : name, 0xFFFFFF, 0, e, a);
+    (void)W; (void)H;
     return true;
 }
 
@@ -150,9 +146,8 @@ const char* logroFicha(int k, std::string& name, std::string& desc, bool& have) 
     name = kLogros[k].nombre; desc = kLogros[k].desc; auto it = gHave.find(kLogros[k].id); have = it != gHave.end() && it->second;
     return kLogros[k].id;
 }
-// TRUCOS -> Reiniciar logros: borra los logros y los contadores (save/logros.ini queda vacio)
+// Borra los logros y los contadores (save/logros.ini queda vacio)
 int logrosHechos() { load(); int n = 0; for (auto& l : kLogros) if (gHave.count(l.id) && gHave[l.id]) n++; return n; }
-void logrosReset() { load(); int n = logrosHechos(); gHave.clear(); gStats.clear(); save(); logf("[logro] reiniciados (%d borrados)\n", n); }
 bool logroInfo(int k, std::string& name) { load(); if (k < 0 || k >= kNumLogros) return false; name = kLogros[k].nombre; return gHave.count(kLogros[k].id) && gHave[kLogros[k].id]; }
 
 // ---- Pantalla de logros dentro del menu de opciones de la pausa (sustituye a "Full Screen", que en la Vita no hace

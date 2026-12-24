@@ -1,0 +1,21 @@
+﻿Star of Providence PS Vita - conversor de datos (Windows 64 bits)
+
+Hace falta TU copia de Steam de Star of Providence (app 603960), rama "legacyrotp", version de LINUX.
+No lo distribuimos ni lo descargamos. No compartas los archivos convertidos: son del juego.
+
+Conseguir la version correcta:
+ 1. Steam > clic derecho en el juego > Propiedades > Betas > elige "legacyrotp".
+ 2. La version de Linux: en Propiedades > Compatibilidad, fuerza "Steam Linux Runtime" (o usa tu copia de Linux / Steam Deck).
+ 3. Debe existir assets/game.unx (11 078 912 bytes).
+
+Convertir:
+ 1. Descomprime este zip en una carpeta.
+ 2. Arrastra la carpeta del juego sobre CONVERTIR.bat.
+ 3. Copia para_la_vita/ux0/data/starofprovidence a ux0:data/ de tu Vita (VitaShell, USB o FTP).
+ 4. Instala vsvita.vpk con VitaShell.
+
+Logros (opcional): con Python 3 y "python -m pip install pillow" instalados, el conversor baja los
+iconos y nombres de la pagina publica de logros de Steam.
+
+---
+Licencias: el conversor es parte del port (MIT). Usa zlib (licencia zlib) y stb_image/stb_dxt (dominio publico).

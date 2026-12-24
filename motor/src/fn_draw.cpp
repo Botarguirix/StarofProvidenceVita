@@ -585,6 +585,9 @@ void Game::drawText(double x, double y, const std::string& s0, double xs, double
             }
             double L = f.lineH;
             if (isIcon(cp)) {   // iconos de botones de la Vita, dibujados por el runner (sin arte del juego)
+                // modo vertical: se dibuja el boton que de verdad hay que pulsar (main_vita.cpp gira el rombo)
+                static const uint32_t kGiro[2][4] = {{0x13, 0x11, 0x14, 0x12}, {0x12, 0x14, 0x11, 0x13}};
+                if (gMods.vertical && cp <= 0x14) cp = kGiro[gMods.vertical - 1][cp - 0x11];
                 double iw = adv - f.sep, mx = cx + iw / 2, my = cy + L * 0.5, r = L * 0.42;
                 if (cp <= 0x14) {
                     disc(mx, my, r, 0x262626, alpha * 0.9);

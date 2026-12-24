@@ -10,7 +10,7 @@ void debugTourInit(Game& g, const std::string& saveDir);
 void debugTourBeforeStep(Game& g);
 void debugTourAfterFrame(Game& g, double stepMs, double drawMs, double frameMs);   // frameMs = tiempo real entre frames
 
-// Menus del runner. SELECT (soltar sin tocar L/R) abre MODS; SELECT + L + R abre TRUCOS (F3 / F2 en PC).
+// Menus del runner. SELECT (soltar sin tocar L/R) abre MODS (F3 en PC).
 // Botones: bit 0 arriba, 1 abajo, 2 izquierda, 3 derecha, 4 aceptar (X), 5 volver (O), 6 SELECT, 7 L, 8 R. Devuelve
 // true si el juego debe quedarse en pausa este frame; si un menu esta abierto (o se acaba de cerrar y siguen botones
 // pulsados) borra la entrada del mando para el juego.
@@ -23,7 +23,7 @@ struct ModsCfg {
     int font = 0;    // 0 original; fuente del sistema de la Vita: 1 negrita, 2 normal, 3 estrecha, 4 con remates (9.9)
     int tsize = 100; // tamano del texto en % (9.9): 100, 90, 80, 70
     int icons = 1;   // 1 iconos de botones de la Vita, 0 nombres originales (mando de Xbox)
-    int vertical = 0;   // pantalla: 0 horizontal, 1 vertical con la cruceta abajo, 2 con la cruceta arriba
+    int vertical = 0; int particulas = 1;   // pantalla: 0 horizontal, 1 vertical con la cruceta abajo, 2 con la cruceta arriba
     int touch = 0;   // panel trasero: 0 apagado, 1 solo arriba (como Shotgun King Vita), 2 entero (mitades)
     int fog = 4;     // barreras de jefe (TRUCOS): 0 original, 1 una pasada, 2 ligeras, 3 solidas, 4 minimas (mods.ini barreras=)
     int orbes = 0;   // orbes de Moka (TRUCOS): 0 original, 1 agrupados (todas las capas normales y luego todos los brillos)

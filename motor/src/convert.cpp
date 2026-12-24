@@ -284,7 +284,7 @@ bool convertGame(const std::string& dataWin, const std::string& srcGameDir, cons
                  const ConvertProgress& progress, std::string& err) {
     auto prog = [&](const char* what, float f) { if (progress) progress(what, f); };
     std::string vsdata = outDir + "/vsdata";
-    makeDir(outDir); makeDir(vsdata); makeDir(vsdata + "/tex"); makeDir(vsdata + "/snd");
+    makeDir(outDir); makeDir(vsdata); makeDir(vsdata + "/tex"); makeDir(vsdata + "/snd"); makeDir(vsdata + "/shaders");
     // marca de conversion en curso: si el programa se cierra a mitad, el siguiente arranque la reanuda
     if (FILE* m = std::fopen((vsdata + "/convirtiendo").c_str(), "wb")) { std::fputs("1", m); std::fclose(m); }
 

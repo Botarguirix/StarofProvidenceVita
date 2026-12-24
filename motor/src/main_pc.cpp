@@ -294,13 +294,13 @@ int main(int argc, char** argv) {
                 }
             }
             bool cheatPause = false;
-            {   // menus TRUCOS/MODS (o VS_CHEATSEQ="iter:bits,..." para pruebas con capturas; mismos bits que en la Vita)
+            {   // menu MODS (o VS_CHEATSEQ="iter:bits,..." para pruebas con capturas; mismos bits que en la Vita)
                 static long cheatIter = 0; static std::vector<std::pair<long, uint32_t>> seq; static bool seqRead = false;
                 if (!seqRead) { seqRead = true; if (const char* e = std::getenv("VS_CHEATSEQ")) { long it; unsigned bt; int n;
                     while (std::sscanf(e, "%ld:%u%n", &it, &bt, &n) == 2) { seq.push_back({it, bt}); e += n; if (*e == ',') e++; else break; } } }
                 const Uint8* ks = SDL_GetKeyboardState(nullptr);
-                // F2 = TRUCOS (SELECT + L + R en la Vita), F3 = MODS (SELECT)
-                uint32_t cb = (ks[SDL_SCANCODE_F2] ? 64u | 128u | 256u : 0u) | (ks[SDL_SCANCODE_F3] ? 64u : 0u);
+                // F3 = MODS (SELECT)
+                uint32_t cb = (ks[SDL_SCANCODE_F3] ? 64u : 0u);
                 // flechas, Enter y Escape: menus del runner (Boss Rush en el menu principal); el juego no las ve si un menu las usa
                 cb |= (ks[SDL_SCANCODE_UP] ? 1u : 0u) | (ks[SDL_SCANCODE_DOWN] ? 2u : 0u) | (ks[SDL_SCANCODE_LEFT] ? 4u : 0u) |
                       (ks[SDL_SCANCODE_RIGHT] ? 8u : 0u) | (ks[SDL_SCANCODE_RETURN] ? 16u : 0u) | (ks[SDL_SCANCODE_ESCAPE] ? 32u : 0u);
@@ -308,7 +308,7 @@ int main(int argc, char** argv) {
                 cheatIter++;
                 { static const char* ev = std::getenv("VS_VERTICAL"); if (ev) vs::gMods.vertical = std::atoi(ev); }   // pruebas
                 vs::giroPaso(game);
-                cheatPause = vs::cheatsInput(game, cb);   // menu MODS / TRUCOS abierto: el juego se pausa y no recibe el mando
+                cheatPause = vs::cheatsInput(game, cb);   // menu abierto: el juego se pausa y no recibe el mando
 
             }
             {   // VS_TESTRESTART=FRAME: llama a game_restart() en ese frame (prueba de "Salir" -> menu principal)

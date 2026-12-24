@@ -98,3 +98,14 @@ Palanca izquierda mover · palanca derecha apuntar y disparar · L esquivar · R
 - 🎮 `sop-p14`: al elegir vertical el cursor ya no salta una fila. Partida en horizontal y vertical a 60 en la primera sala.
 - 🎮 142 `obj_laser` creados por la prueba (uno cada 5 frames) en la primera sala: sigue a 60 (peor frame 17 ms). **No reproduce** la lentitud del usuario; ⬜ falta medir con el arma láser de verdad en una sala con enemigos.
 - ⚠️ Un `obj_laser` sin velocidad cuelga el juego (su Draw no termina); el comando de prueba `crear` ya le pone velocidad. El arma real se la pone siempre, según el juego original.
+- 🖥️ Menús del port (MODS, logros y aviso de logro) dibujados como los del juego, en su marco y con su fuente. Quitados TRUCOS, el panel trasero y la lista de logros de MODS.
+- 🖥️ MODS > particles «few» (de serie): tope a las instancias de 19 objetos de adorno (rayo, sangre, estelas, chispas).
+- 🎮 (PCH-1000, 444/222 MHz, `sop-p15`) 8118 partículas de adorno creadas por la prueba en la primera sala: 60 con «few» y también con «all». La prueba **no muestra mejora**; la lentitud del usuario sigue sin reproducirse. Menús nuevos sin ver en la Vita (la captura no funcionaba).
+
+## Versión 1.0.0 (24-12-2026, pedida por el usuario)
+- 🖥️ Menú MODS solo con fuente, tamaño del texto, pantalla y partículas. Quitados el menú de trucos, el modo dios y los saltos de sala; el build público ignora los archivos de prueba de `save/`.
+- 🖥️ Vertical: además de la cruceta y los sticks, △ ○ ✕ □ y sus iconos se giran según hacia dónde se gire la consola. START, SELECT, L y R no cambian.
+- 🖥️ Conversor para usuarios (`tools/convertir/CONVERTIR.bat` + `vsconv.exe`): sus datos salen iguales byte a byte que los usados hasta ahora; ahora también saca los sombreadores.
+- ⬜ Conocido: el VPK público no lleva los atajos personales, así que generar un piso puede tardar segundos (2,6-4,6 s medidos antes de esos atajos, `sop-p4`).
+- ⬜ Conocido: la lentitud con láseres que vio el usuario sigue sin reproducirse.
+- ✅ VPK público 1.0.0 visto en la Vita (PCH-1001, 444/222 MHz, por registro y ajustes guardados, sin capturas): arranca con los datos del conversor, intro y primera sala a 60, menú MODS, y vertical en los dos sentidos con los botones girados. Sin probar en este VPK: partida completa y generación de pisos.

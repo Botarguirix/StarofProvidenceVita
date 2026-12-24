@@ -188,6 +188,16 @@ bool convertVsd(const std::string& dataWin, const std::string& outDir, std::stri
             std::fclose(t.f);
         }
     }
+    // ---- shaders (SHDR) en vsdata/shaders/N.{esv,esf,glv,glf}, los que lee fn_momo.cpp (antes los sacaba tools/shaders.py)
+    if (Chunk sh; dw.chunks.count("SHDR") && dw.load("SHDR", sh)) {
+        static const char* const ext[4] = {"esv", "esf", "glv", "glf"};
+        std::vector<uint32_t> sp = ptrList(sh, sh.base);
+        for (size_t k = 0; k < sp.size(); k++)
+            for (int j = 0; j < 4; j++) {
+                const std::string& src = S(sh.u32(sp[k] + 8 + 4 * j));
+                if (FILE* f = std::fopen((vsdata + "/shaders/" + std::to_string(k) + "." + ext[j]).c_str(), "wb")) { std::fwrite(src.data(), 1, src.size(), f); std::fclose(f); }
+            }
+    }
     Out o;
     o.f = std::fopen((vsdata + "/game.vsd").c_str(), "wb");
     if (!o.f) { err = "no se puede crear " + vsdata + "/game.vsd"; return false; }
