@@ -42,6 +42,7 @@ void botPaso(Game& g) {
         g.globals[vDeb] = Value(1.0); in.phys[18] = true; if (saltos > 0) saltos--; in.phys['F'] = true; hechas = 0; vistas.clear(); espera = 0; t = 0; return;
     }
     static const int crea = env("VS_BOTCREA", 0); if (crea && espera == 210) { g.createInstance(p->x, p->y - 60, crea, true); logf("[bot] creado %s f%d%c", g.d.objects[crea].name.c_str(), f, 10); }   // prueba de carga: un enemigo concreto por sala
+    static const int rayo = env("VS_BOTRAYO", 0) ? objN(g, std::getenv("VS_BOTRAYONOMBRE") ? std::getenv("VS_BOTRAYONOMBRE") : "obj_laser") : 0; static bool dicho = false; if (rayo && !dicho) { dicho = true; logf("[bot] rayo de prueba: objeto %d %s%c", rayo, g.d.objects[rayo].name.c_str(), 10); } if (rayo && espera > 210) { Instance* w = g.createInstance(p->x, p->y, rayo, true); double r = rnd(360); w->setDirection((float)r); w->setSpeed(8); }   // prueba de carga: un rayo por paso (88 = obj_laser)
     static const int av = env("VS_BOTAVISOS", 0); if (av && espera > 210 && espera % 30 == 0) for (int k = 0; k < av; k++) { Instance* w = g.createInstance(p->x, p->y, 787, true); double r = rnd(360) * M_PI / 180; w->setHspeed((float)(16 * std::cos(r))); w->setVspeed((float)(-16 * std::sin(r))); }   // prueba de carga: lineas de aviso de disparo
     Instance* e = nullptr; double bd = 1e18; int nE = 0;
     for (Instance* i : g.instancesOf(oE)) if (i->alive && i->active) { nE++; double d = std::hypot(i->x - p->x, i->y - p->y); if (d < bd) { bd = d; e = i; } }

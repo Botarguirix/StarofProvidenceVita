@@ -306,6 +306,8 @@ int main(int argc, char** argv) {
                       (ks[SDL_SCANCODE_RIGHT] ? 8u : 0u) | (ks[SDL_SCANCODE_RETURN] ? 16u : 0u) | (ks[SDL_SCANCODE_ESCAPE] ? 32u : 0u);
                 for (auto& [it, bt] : seq) if (it == cheatIter) cb |= bt;
                 cheatIter++;
+                { static const char* ev = std::getenv("VS_VERTICAL"); if (ev) vs::gMods.vertical = std::atoi(ev); }   // pruebas
+                vs::giroPaso(game);
                 cheatPause = vs::cheatsInput(game, cb);   // menu MODS / TRUCOS abierto: el juego se pausa y no recibe el mando
 
             }

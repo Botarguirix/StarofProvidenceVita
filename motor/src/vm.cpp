@@ -326,17 +326,21 @@ static inline bool vaotEnabled(const std::string& saveDir) {
     }
     return st;
 }
-// Pantalla de logros (logros.cpp): se dibuja al terminar draw_option_menu_script, en el sitio del mapa
-void logroScreenBeforeMenu(Game& g, Instance* self); void logroScreenDraw(Game& g, Instance* self); bool logroScreenOpen();
-static int gOptMenuCode = -2;
+// Boton de logros dentro del menu de opciones del juego (debugtour.cpp): se anade al terminar button_options[_game]
+void logroBotonCrear(Game& g, bool pausa); void videoFijar(Game& g);
 struct OptMenuHook {
-    Game* g = nullptr; Instance* self = nullptr;
-    OptMenuHook(Game& gm, int codeId, Instance* s) {
-        if (gOptMenuCode == -2) { gOptMenuCode = -1; for (size_t i = 0; i < gm.d.codes.size(); i++) if (gm.d.codes[i].name == "gml_Script_draw_option_menu_script") gOptMenuCode = (int)i; }
-        if (codeId != gOptMenuCode || !logroScreenOpen()) return;
-        g = &gm; self = s; logroScreenBeforeMenu(gm, s);
+    Game* g = nullptr; bool pausa = false, video = false;
+    OptMenuHook(Game& gm, int codeId) {
+        static int a = -2, b = -1, va = -1, vb = -1;
+        if (a == -2) { a = -1; for (size_t i = 0; i < gm.d.codes.size(); i++) {
+            if (gm.d.codes[i].name == "gml_Script_button_options") a = (int)i;
+            if (gm.d.codes[i].name == "gml_Script_button_options_game") b = (int)i;
+            if (gm.d.codes[i].name == "gml_Script_button_video") va = (int)i;
+            if (gm.d.codes[i].name == "gml_Script_button_video_game") vb = (int)i; } }
+        if (codeId >= 0 && (codeId == a || codeId == b)) { g = &gm; pausa = codeId == b; }
+        if (codeId >= 0 && (codeId == va || codeId == vb)) { g = &gm; video = true; }
     }
-    ~OptMenuHook() { if (g) logroScreenDraw(*g, self); }
+    ~OptMenuHook() { if (g) { if (video) videoFijar(*g); else logroBotonCrear(*g, pausa); } }
 };
 
 bool pregenNativo(Game& g, Ctx& ctx, Value* args, int argc);
@@ -349,7 +353,7 @@ Value Game::call(int codeId, Ctx ctx, Value* args, int argc) {
     if (codeId == gAvisoCode && avisoNativo(*this, ctx)) return Value(0.0);   // linea de aviso de disparo (fn_momo.cpp)
     if (codeId == gPregenCode && pregenNativo(*this, ctx, args, argc)) return Value(0.0);   // elegir sala al generar el piso (fn_momo.cpp)
     HudScope hudScope(*this, codeId);
-    OptMenuHook optMenuHook(*this, codeId, ctx.self);
+    OptMenuHook optMenuHook(*this, codeId);
     SampFnScope sfs(-1);   // dentro del script ya no se esta en la funcion integrada que lo llamo
     if (aotEnabled && aot[codeId] && !(prof && !profCode.empty())) {   // codigo nativo (sin perfilador por script)
         Value* savedArgs = curArgs; int savedArgc = curArgc; int savedCode = curCode;

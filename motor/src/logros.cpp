@@ -11,6 +11,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
+#include <deque>
 #include <map>
 #include <vector>
 #include <string>
@@ -21,8 +22,23 @@ void (*gLogroToast)(const std::string&) = nullptr;   // debugtour.cpp: aviso en 
 
 namespace {
 struct LogroDef { const char* id; const char* nombre; const char* desc; const char* icon = nullptr; };
-#include "logros_tabla.inc"
-const int kNumLogros = sizeof(kLogros) / sizeof(kLogros[0]);
+// La ficha son textos del juego: no va en el codigo. tools/logros_iconos.py la baja de Steam a <vsdata>/logros/logros.txt
+// (ID, nombre y descripcion separados por tabuladores); sin ella no hay lista y el aviso muestra el identificador.
+std::deque<std::string> gFichaTxt;
+std::vector<LogroDef> kLogros;
+#define kNumLogros ((int)kLogros.size())
+void leerFicha(const std::string& archivo) {
+    std::string text; if (!kLogros.empty() || !bgio::read(archivo, text)) return;
+    size_t p = 0;
+    while (p < text.size()) {
+        size_t e = text.find('\n', p); std::string line = text.substr(p, e == std::string::npos ? std::string::npos : e - p);
+        p = e == std::string::npos ? text.size() : e + 1;
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        size_t a = line.find('\t'), b = a == std::string::npos ? a : line.find('\t', a + 1); if (b == std::string::npos) continue;
+        auto guarda = [](std::string s) { gFichaTxt.push_back(std::move(s)); return gFichaTxt.back().c_str(); };
+        kLogros.push_back({guarda(line.substr(0, a)), guarda(line.substr(a + 1, b - a - 1)), guarda(line.substr(b + 1))});
+    }
+}
 std::map<std::string, int> gHave, gStats;
 bool gLoaded = false;
 std::string path() { return gSaveDir + "/logros.ini"; }
@@ -50,7 +66,7 @@ const char* nombre(const std::string& id) { for (auto& l : kLogros) if (id == l.
 const char* icono(const std::string& id) { for (auto& l : kLogros) if (id == l.id) return l.icon; return nullptr; }
 } // namespace
 
-void logrosPrecarga() { load(); }   // al arrancar: leer logros.ini en plena partida costaba ~20 ms
+void logrosPrecarga(const std::string& dataDir) { leerFicha(dataDir + "/logros/logros.txt"); load(); }   // al arrancar: leer logros.ini en plena partida costaba ~20 ms
 
 // Aviso "¡Logro desbloqueado!" arriba al centro durante 4 s (como en DDVita); varios seguidos hacen cola
 void overlayBegin(Game& g);
@@ -128,6 +144,12 @@ bool logrosOverlay(Game& g) {
 }
 
 int logrosTotal() { return kNumLogros; }
+// Ficha k de la lista (MODS -> Logros): devuelve el identificador y si esta conseguido
+const char* logroFicha(int k, std::string& name, std::string& desc, bool& have) {
+    load(); if (k < 0 || k >= kNumLogros) return nullptr;
+    name = kLogros[k].nombre; desc = kLogros[k].desc; auto it = gHave.find(kLogros[k].id); have = it != gHave.end() && it->second;
+    return kLogros[k].id;
+}
 // TRUCOS -> Reiniciar logros: borra los logros y los contadores (save/logros.ini queda vacio)
 int logrosHechos() { load(); int n = 0; for (auto& l : kLogros) if (gHave.count(l.id) && gHave[l.id]) n++; return n; }
 void logrosReset() { load(); int n = logrosHechos(); gHave.clear(); gStats.clear(); save(); logf("[logro] reiniciados (%d borrados)\n", n); }

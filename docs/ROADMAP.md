@@ -84,3 +84,17 @@ Palanca izquierda mover · palanca derecha apuntar y disparar · L esquivar · R
   Los pisos del piloto no son idénticos entre pasadas. **Decidido: desactivado por defecto** (`VS_AOT=OFF`; se activa con `-DVS_AOT=ON`). `sop-p9` no valía como nativo: llevaba el eboot viejo (ahora `vpk_personal.py` lo comprueba).
 - 🖥️ MODS (SELECT): Fuente (original, 4 del sistema, 15 TTF), tamaño del texto, panel trasero. Quitadas opciones de otro juego. ⬜ Vita.
 - Los atajos escritos a mano pasan a `motor/src/nativos_personal.inc` (fuera del repositorio).
+
+## Prueba a mano y pedidos del usuario (23-12-2026)
+- 🎮 Vita (PCH-1001, `sop-p11`, jugado por el usuario): sigue habiendo tramos lentos que atribuye a láseres y efectos. En el registro son de **dibujo**, no de lógica: lógica 2-4 ms, dibujo 13-68 ms de media (picos ~100 ms), 6-9 llamadas de dibujo, GPU casi sin espera; audio sin cortes.
+- 🖥️ Un `obj_laser` solo cuesta ~0,2 ms en PC: no explica esas cifras. ⬜ Medir en la Vita con `save/prof` mientras se juega con láseres.
+- 🖥️ Controles adaptados: R dispara, □ bomba, L dash, △ mapa, stick derecho apunta y dispara solo; panel trasero apagado de serie.
+- 🖥️ Logros: 52 con nombre, texto e icono de Steam (`tools/logros_iconos.py`, solo VPK personal). Botón «logros/achievements» en las opciones del juego (menú principal y pausa) y lista también en MODS.
+- 🖥️ Resolución fija: ventana 960×544 y quitadas «mode» y «resolution» del menú de vídeo.
+- 🖥️ Modo vertical (MODS > Pantalla): cruceta abajo o arriba; gira imagen, menús, cruceta y sticks. El juego pasa de 450×544 a 544×657.
+- 🖥️ La fuente original no tiene mayúsculas: el texto de los menús del port se pasa a minúsculas con ella.
+- 🎮 Vita (PCH-1000, FW 3.74, 444/222 MHz), `sop-p13` manejado desde el PC: botón de logros y lista (52, con iconos), menú de vídeo sin «mode»/«resolution» y modo vertical (menú, título y partida) funcionan.
+- 🎮 `save/prof` frena mucho: menú de vídeo 23 en vez de 60, primera sala 18 en vez de 60. No medir FPS con él puesto.
+- 🎮 `sop-p14`: al elegir vertical el cursor ya no salta una fila. Partida en horizontal y vertical a 60 en la primera sala.
+- 🎮 142 `obj_laser` creados por la prueba (uno cada 5 frames) en la primera sala: sigue a 60 (peor frame 17 ms). **No reproduce** la lentitud del usuario; ⬜ falta medir con el arma láser de verdad en una sala con enemigos.
+- ⚠️ Un `obj_laser` sin velocidad cuelga el juego (su Draw no termina); el comando de prueba `crear` ya le pone velocidad. El arma real se la pone siempre, según el juego original.

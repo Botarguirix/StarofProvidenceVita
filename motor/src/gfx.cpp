@@ -721,7 +721,11 @@ void freeDynamic(int handle) {
 void stats(int& n, size_t& bytes) { n = 0; for (auto& t : gPages) n += t.loaded; bytes = gBytes; }
 
 static int gFranja = 0;
-void setScreen(int pw, int ph, int lw, int lh, int franja) { gFranja = franja; gPixW = pw; gPixH = ph; gLogW = lw; gLogH = lh; if (!gTarget) { gTW = pw; gTH = ph; gTLW = lw; gTLH = lh; } }
+// Modo vertical: la imagen logica (544x960) se dibuja girada sobre la pantalla (960x544). 1: el borde de arriba cae a la
+// derecha de la consola (cruceta abajo); 2: a la izquierda (cruceta arriba). Las superficies no se giran.
+static int gGiro = 0;
+void setGiro(int giro) { gGiro = giro; }
+void setScreen(int pw, int ph, int lw, int lh, int franja) { gFranja = franja; gPixW = pw; gPixH = ph; gLogW = lw; gLogH = lh; if (!gTarget) { gTW = gGiro ? ph : pw; gTH = gGiro ? pw : ph; gTLW = lw; gTLH = lh; } }
 
 // Modo descarte (dibujo a 30 fps cuando la logica no llega): el frame ejecuta toda la logica y los eventos Draw
 // (42 de 166 cambian variables: saltarlos rompia el 1:1), pero no se manda nada a la GPU ni se espera a la pantalla.
@@ -744,7 +748,7 @@ void beginFrame() {
     gTgtStack.clear();
     glColorMask(1, 1, 1, 1); gMask[0] = gMask[1] = gMask[2] = gMask[3] = true;
     if (gProg != -1) { gProg = -1; if (glUseProgram) glUseProgram(0); }
-    gTW = gPixW; gTH = gPixH; gTLW = gLogW; gTLH = gLogH; gCam.set = false;
+    gTW = gGiro ? gPixH : gPixW; gTH = gGiro ? gPixW : gPixH; gTLW = gLogW; gTLH = gLogH; gCam.set = false;
     if (gDiscard) return;
     glViewport(0, gFranja, gPixW, gPixH); glDisable(GL_SCISSOR_TEST);
     glClearColor(0, 0, 0, 1);
@@ -775,10 +779,14 @@ void setCamera(double vx, double vy, double vw, double vh, double px, double py,
     int x0 = (int)std::lround(px * sx), y0 = (int)std::lround(py * sy);
     int x1 = (int)std::lround((px + pw) * sx), y1 = (int)std::lround((py + ph) * sy);
     const int fr = gTarget ? 0 : gFranja;
-    glViewport(x0, fr + gTH - y1, x1 - x0, y1 - y0);
+    const int giro = gTarget ? 0 : gGiro;
+    int rx = x0, ry = fr + gTH - y1, rw = x1 - x0, rh = y1 - y0;
+    if (giro) { rx = giro == 1 ? gPixW - y1 : y0; ry = giro == 1 ? gPixH - x1 : x0; rw = y1 - y0; rh = x1 - x0; }
+    glViewport(rx, ry, rw, rh);
     glEnable(GL_SCISSOR_TEST);
-    glScissor(x0, fr + gTH - y1, x1 - x0, y1 - y0);
+    glScissor(rx, ry, rw, rh);
     glMatrixMode(GL_PROJECTION); glLoadIdentity();
+    if (giro) glRotatef(giro == 1 ? -90.f : 90.f, 0, 0, 1);
     glOrtho(vx, vx + vw, vy + vh, vy, -1, 1);
     {   // la misma matriz para los shaders: ortho(l, r, b, t) con giro opcional alrededor del centro de la vista
         double l = vx, r = vx + vw, b = vy + vh, t = vy;
@@ -787,6 +795,7 @@ void setCamera(double vx, double vy, double vw, double vh, double px, double py,
         if (angle != 0) { double a = angle * M_PI / 180, c = std::cos(a), sn = std::sin(a), cx = vx + vw / 2, cy = vy + vh / 2;
             M[0] = c; M[1] = sn; M[4] = -sn; M[5] = c; M[12] = cx - c * cx + sn * cy; M[13] = cy - sn * cx - c * cy; }
         for (int cc = 0; cc < 4; cc++) for (int rr = 0; rr < 4; rr++) { double sum = 0; for (int k = 0; k < 4; k++) sum += P[k * 4 + rr] * M[cc * 4 + k]; gMVP[cc * 4 + rr] = (float)sum; }
+        if (giro) for (int cc = 0; cc < 4; cc++) { const float x = gMVP[cc * 4], y = gMVP[cc * 4 + 1]; gMVP[cc * 4] = giro == 1 ? y : -y; gMVP[cc * 4 + 1] = giro == 1 ? -x : x; }
     }
     glMatrixMode(GL_MODELVIEW); glLoadIdentity();
     if (angle != 0) {
@@ -1191,6 +1200,7 @@ void surfaceResetTarget() {
     Tex* cur = gTarget ? find(gTarget) : nullptr;
     glBindFramebuffer(GL_FRAMEBUFFER, cur ? cur->fbo : 0);
     if (s.cam.set) setCamera(s.cam.a[0], s.cam.a[1], s.cam.a[2], s.cam.a[3], s.cam.a[4], s.cam.a[5], s.cam.a[6], s.cam.a[7], s.cam.a[8]);
+    else if (gGiro && !gTarget) setCamera(0, 0, gTLW, gTLH, 0, 0, gTLW, gTLH, 0);
     else { gCam.set = false; glViewport(0, gTarget ? 0 : gFranja, gTW, gTH);
            glMatrixMode(GL_PROJECTION); glLoadIdentity(); glOrtho(0, gTLW, gTLH, 0, -1, 1); glMatrixMode(GL_MODELVIEW); glLoadIdentity(); }
     if (!s.scissor) glDisable(GL_SCISSOR_TEST);

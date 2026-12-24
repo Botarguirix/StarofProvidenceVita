@@ -28,6 +28,7 @@
 #include <dirent.h>
 
 namespace vs {
+extern int gWinW, gWinH;   // fn_draw.cpp
 extern long gWarnCount;   // vm.cpp: avisos distintos emitidos
 extern bool gMomoDraw;    // fn_draw.cpp: Momodora (ruta mixta)
 void geomTouchObj(int obj); extern uint64_t gGeomEpoch;   // runtime.cpp
@@ -212,7 +213,7 @@ void keysStep(Game& g) {
     for (auto& e : gKeys) {
         if (e.done) continue;
         bool fire = e.onroom ? (g.room == e.room && g.frame - gKeysRoomAt >= e.at) : g.frame >= e.at;
-        if (fire && e.crear) { e.done = true; g.createInstance(e.x, e.y, e.obj); logf("[teclas] frame %d creado %s en %d,%d%c", g.frame, g.d.objects[e.obj].name.c_str(), e.x, e.y, 10); continue; }
+        if (fire && e.crear) { e.done = true; if (Instance* n = g.createInstance(e.x, e.y, e.obj); n && g.d.objects[e.obj].name == "obj_laser") { n->setDirection(90); n->setSpeed(8); } logf("[teclas] frame %d creado %s en %d,%d%c", g.frame, g.d.objects[e.obj].name.c_str(), e.x, e.y, 10); continue; }
         if (fire && e.pos) {
             e.done = true; int o = objByName(g, "oPlayer");
             if (o >= 0) for (Instance* in : g.instancesOf(o)) { in->x = e.x; in->y = e.y; geomTouchObj(in->obj); gGeomEpoch++; }
@@ -323,7 +324,7 @@ void cheatsInit(Game& g);
 namespace { extern std::vector<int> gWarpRooms; }   // menu Ir a sala (mas abajo)
 void debugTourInit(Game& g, const std::string& saveDir) {
     gSaveDir = saveDir;
-    { void logrosPrecarga(); logrosPrecarga(); }
+    { void logrosPrecarga(const std::string&); logrosPrecarga(g.dataDir); }
     gGod = testExists(saveDir, "godmode");
     gMonkey = testExists(saveDir, "monkey");
     bossRushInit(g, saveDir);
@@ -678,6 +679,7 @@ void debugTourAfterFrame(Game& g, double stepMs, double drawMs, double frameMs) 
 extern void (*gOverlayHook)(Game&);
 extern int gHudPercent;   // vm.cpp: tamano del HUD (MODS)
 int logrosTotal(); int logrosHechos(); bool logroInfo(int k, std::string& name); void logrosReset();   // logros.cpp
+const char* logroFicha(int k, std::string& name, std::string& desc, bool& have); bool logroIconDraw(Game& g, const std::string& id, bool have, float x, float y, float s, float a);
 extern void (*gLogroToast)(const std::string&);
 bool logrosOverlay(Game& g);
 extern void (*gPreDrawHook)(Game&);
@@ -720,11 +722,11 @@ constexpr bool kTrucos = true;
 #endif
 bool itemVisible(int k) { return kMenuMomo ? (k == C_GOD || k == C_WARP || k == C_PERF || k == C_FOG || k == C_ORBES || k == C_HOJAS || k == C_FONT || k == C_TSIZE || k == C_CLOSE) : (k == C_WARP || k == C_PERF || k == C_CLOSE); }
 int stepSel(int sel, int d) { for (int i = 0; i < C_COUNT; i++) { sel = (sel + d + C_COUNT) % C_COUNT; if (itemVisible(sel)) return sel; } return sel; }
-enum { M_LANG, M_FONT, M_TSIZE, M_ICONS, M_TOUCH, M_HUD, M_LOGROS, M_CREA, M_ORO, M_CLOSE, M_COUNT };
+enum { M_LANG, M_FONT, M_TSIZE, M_ICONS, M_PANTALLA, M_TOUCH, M_HUD, M_LOGROS, M_CREA, M_ORO, M_CLOSE, M_COUNT };
 // Star of Providence: Fuente, Tamano del texto, Panel trasero y Cerrar (lo demas es de otros juegos).
-bool modVisible(int k) { return kMenuMomo ? k != M_CREA && k != M_ORO : (k == M_FONT || k == M_TSIZE || k == M_TOUCH || k == M_CLOSE); }
+bool modVisible(int k) { return kMenuMomo ? k != M_CREA && k != M_ORO : (k == M_FONT || k == M_TSIZE || k == M_PANTALLA || k == M_TOUCH || k == M_LOGROS || k == M_CLOSE); }
 int modStep(int sel, int d) { for (int i = 0; i < M_COUNT; i++) { sel = (sel + d + M_COUNT) % M_COUNT; if (modVisible(sel)) return sel; } return sel; }
-bool gLogroList = false; int gLogroTop = 0;   // lista de logros (MODS -> Logros)
+const int kLogroFilas = 6; bool gLogroList = false; int gLogroTop = 0;   // lista de logros (MODS -> Logros)
 const int kTsizeSteps[] = {100, 90, 80, 70};
 
 const int kHudSteps[] = {100, 85, 70, 60, 50};
@@ -739,6 +741,7 @@ void modsLoad() {
         if (s == "lang") gMods.lang = std::max(0, std::min(1, v));
         else if (s == "font") gMods.font = std::max(0, std::min(99, v));   // si ese indice ya no existe se usa la original (fn_draw.cpp)
         else if (s == "tsize") gMods.tsize = std::max(70, std::min(100, v));
+        else if (s == "vertical") gMods.vertical = std::max(0, std::min(2, v));
         else if (s == "icons") gMods.icons = std::max(0, std::min(1, v));
         else if (s == "touch") gMods.touch = std::max(0, std::min(2, v));
         else if (s == "criaturas") gMods.crea = std::max(0, std::min(2, v));
@@ -758,6 +761,7 @@ void modsLoad() {
 void modsSave() {
     if (FILE* f = std::fopen((gSaveDir + "/mods.ini").c_str(), "w")) {
         std::fprintf(f, "criaturas=%d\noro=%d\nlang=%d\nfont=%d\ntsize=%d\nicons=%d\ntouch=%d\nhud=%d\nbarreras=%d\norbes=%d\nhojas=%d\n", gMods.crea, gMods.oro, gMods.lang, gMods.font, gMods.tsize, gMods.icons, gMods.touch, gMods.hud, gMods.fog, gMods.orbes, gMods.hojas);
+        std::fprintf(f, "vertical=%d\n", gMods.vertical);
         for (int t = 0; t < 2; t++) { int v = 1; for (int b : gMods.mando[t]) v = v * 10 + b; std::fprintf(f, "mando%d=%d\n", t + 1, v); }
         std::fclose(f);
     }
@@ -841,13 +845,15 @@ std::string modLabel(int k) {
         case M_FONT: return std::string("Fuente / Font: < ") + letraNombre(gMods.font) + " >";
         case M_TSIZE: return std::string("Tamaño del texto / Text size: < ") + std::to_string(gMods.tsize) + " % >";
         case M_ICONS: return std::string("Botones / Buttons: < ") + (gMods.icons ? "PS Vita" : "Original (Xbox)") + " >";
+        case M_PANTALLA: { static const char* n[] = {"horizontal", "vertical (cruceta abajo)", "vertical (cruceta arriba)"};
+            return std::string("Pantalla: < ") + n[gMods.vertical] + " >"; }
         case M_TOUCH: {
             const char* t[3] = {"No / Off", "Arriba / Top", "Entero / Full"};
             return std::string("Panel trasero / Rear pad: < ") + t[gMods.touch] + " >";
         }
         case M_CREA: { const char* t[3] = {"Apagado / Off", "Compacto / Compact", "Detallado / Detailed"}; return std::string("Criaturas / Minions: < ") + t[gMods.crea] + " >"; }
         case M_ORO: return std::string("Número del oro / Gold number: < ") + (gMods.oro ? "Sí / On" : "No / Off") + " >";
-        case M_LOGROS: return "Logros: " + std::to_string(logrosHechos()) + " de " + std::to_string(logrosTotal()) + "  (pausa > Opciones > Logros)";
+        case M_LOGROS: return "Logros: " + std::to_string(logrosHechos()) + " de " + std::to_string(logrosTotal()) + (kMenuMomo ? "  (pausa > Opciones > Logros)" : "  (X: ver)");
         case M_HUD: return std::string("HUD: < ") + std::to_string(gMods.hud) + " % >" + (gMods.hud == 100 ? " (original)" : "");
         default: return "Cerrar / Close";
     }
@@ -859,11 +865,12 @@ void modActivate(Game& g, int k, int dir) {
         case M_FONT: { const int n = letraTotal(); gMods.font = ((gMods.font >= n ? 0 : gMods.font) + d + n) % n; break; }
         case M_TSIZE: { int i = 0; while (i < 3 && kTsizeSteps[i] != gMods.tsize) i++; i = (i + d + 4) % 4; gMods.tsize = kTsizeSteps[i]; break; }
         case M_ICONS: gMods.icons ^= 1; break;
+        case M_PANTALLA: gMods.vertical = (gMods.vertical + d + 3) % 3; break;
         case M_TOUCH: gMods.touch = (gMods.touch + d + 3) % 3; break;
         case M_CREA: gMods.crea = (gMods.crea + d + 3) % 3; break;
         case M_ORO: gMods.oro ^= 1; break;
         case M_HUD: { int i = 0; while (i < 4 && kHudSteps[i] != gMods.hud) i++; i = (i + d + 5) % 5; gMods.hud = kHudSteps[i]; gHudPercent = gMods.hud; break; }
-        case M_LOGROS: return;   // la lista esta en el juego: pausa > Mapa/Opc. > Logros (logros.cpp)
+        case M_LOGROS: if (!kMenuMomo && dir == 0) { gLogroList = true; gLogroTop = 0; } return;
         case M_CLOSE: if (dir == 0) { gMenuOpen = false; gBlockInput = true; } return;
     }
     (void)g; modsSave();
@@ -1051,10 +1058,12 @@ void drawOverlay(Game& g) {
         const double kf = gMods.font >= 1 && gMods.font < letraTotal() ? 1.0 : 0.62;
         if (mods && gLogroList) {
             overlayText(g, x0 + 20, y0 + 12, "LOGROS: " + std::to_string(logrosHechos()) + " de " + std::to_string(logrosTotal()), 0.6, 0x00CCFF, 1);
-            for (int k = 0; k < 14; k++) {
-                int i = gLogroTop + k; std::string nm; if (i >= logrosTotal()) break;
-                bool have = logroInfo(i, nm);
-                overlayText(g, x0 + 24, y0 + 52 + k * 22, std::string(have ? "[X] " : "[  ] ") + nm, 0.38, have ? 0x40E080 : 0x909090, 1);
+            for (int k = 0; k < kLogroFilas; k++) {
+                std::string nm, ds; bool have = false; const char* id = logroFicha(gLogroTop + k, nm, ds, have); if (!id) break;
+                float y = y0 + 48 + k * 44;
+                logroIconDraw(g, id, have, x0 + 20, y, 40, 1);
+                overlayText(g, x0 + 68, y + 2, nm, 0.36, have ? 0x40E080 : 0xD0D0D0, 1);
+                overlayText(g, x0 + 68, y + 22, ds, 0.28, 0x909090, 1);
             }
             overlayText(g, x0 + 20, y1 - 32, "Arriba/Abajo mover - X u O volver", 0.35, 0xB0B0B0, 1);
             return;
@@ -1123,10 +1132,74 @@ void cheatsInit(Game& g) {
     gPreDrawHook = joyIconsApply;
 }
 
-void logroScreenStep(Game& g); bool logroScreenInput(Game& g, uint32_t b, uint32_t pr);   // logros.cpp
+// Boton "logros" del menu de opciones del juego: un obj_button mas, entre el idioma y "back". script 545 = el juego no
+// ejecuta nada al confirmar; la lista la abre cheatsInput cuando ese boton esta activo.
+static int gLogroBoton = -1; static bool gLogroDirecto = false;
+void logroBotonCrear(Game& g, bool /*pausa*/) {
+    static int oMenu = -2, oBoton, vExit, vUp, vDown, vCap, vScript, vTip;
+    if (oMenu == -2) {
+        auto a = g.d.objByName.find("obj_menu_controller"), b = g.d.objByName.find("obj_button");
+        oMenu = a != g.d.objByName.end() && b != g.d.objByName.end() ? a->second : -1;
+        if (oMenu >= 0) oBoton = b->second;
+        vExit = varByName(g, "p_exit"); vUp = varByName(g, "up"); vDown = varByName(g, "down");
+        vCap = varByName(g, "caption"); vScript = varByName(g, "script"); vTip = varByName(g, "tooltip");
+    }
+    if (oMenu < 0 || vExit < 0 || vUp < 0 || vDown < 0 || vCap < 0 || vScript < 0) return;
+    for (Instance* m : g.instancesOf(oMenu)) {
+        const Value* ve = m->vars.get(vExit); if (!ve) continue;
+        Instance* ex = g.findInstance(ve->ival()); if (!ex) continue;
+        const Value* vu = ex->vars.get(vUp); Instance* prev = vu ? g.findInstance(vu->ival()) : nullptr; if (!prev) continue;
+        Instance* nb = g.createInstance(ex->x, ex->y - 15, oBoton, true); if (!nb) return;
+        std::string cap = gMods.lang == 1 ? "logros" : "achievements";
+        nb->x = ex->x + 13 - (int)cap.size() * 4;   // centrado como "back" (letra de 8 px)
+        nb->vars[vCap] = Value::str(cap); nb->vars[vScript] = Value(545.0); if (vTip >= 0) nb->vars[vTip] = Value(0.0);
+        nb->vars[vUp] = Value((double)prev->id); nb->vars[vDown] = Value((double)ex->id);
+        prev->vars[vDown] = Value((double)nb->id); ex->vars[vUp] = Value((double)nb->id);
+        gLogroBoton = nb->id;
+        return;
+    }
+}
+// Menu de video: la Vita tiene una sola pantalla, asi que se quitan "mode" y "resolution" y lo demas sube dos filas.
+void videoFijar(Game& g) {
+    auto a = g.d.objByName.find("obj_menu_controller"); if (a == g.d.objByName.end()) return;
+    const int vStart = varByName(g, "p_start"), vOpt = varByName(g, "p_options"), vCur = varByName(g, "p_cursor"),
+              vExit = varByName(g, "p_exit"), vUp = varByName(g, "up"), vDown = varByName(g, "down"), vAct = varByName(g, "active"),
+              vBtn = varByName(g, "current_button"), vA1 = varByName(g, "arrow1"), vA2 = varByName(g, "arrow2"),
+              vPY = varByName(g, "place_y");
+    if (vStart < 0 || vOpt < 0 || vCur < 0 || vExit < 0 || vUp < 0 || vDown < 0) return;
+    auto inst = [&](Instance* i, int var) -> Instance* {
+        const Value* v = i && var >= 0 ? i->vars.get(var) : nullptr; return v && v->num() >= 100000 ? g.findInstance(v->ival()) : nullptr; };
+    for (Instance* m : g.instancesOf(a->second)) {
+        Instance* modo = inst(m, vStart); Instance* res = inst(m, vOpt); Instance* cur = inst(m, vCur); Instance* ex = inst(m, vExit);
+        if (!modo || !res || !cur || !ex) continue;
+        auto subir = [&](Instance* i) {
+            i->y -= 40; const Value* py = vPY >= 0 ? i->vars.get(vPY) : nullptr; if (py) i->vars[vPY] = Value(py->num() - 40); };
+        for (Instance* b = cur;;) {
+            subir(b);
+            if (Instance* f = inst(b, vA1)) subir(f);
+            if (Instance* f = inst(b, vA2)) subir(f);
+            if (b == ex) break;
+            b = inst(b, vDown); if (!b) break;
+        }
+        for (Instance* b : {modo, res}) {
+            if (Instance* f = inst(b, vA1)) g.destroyInstance(f, false);
+            if (Instance* f = inst(b, vA2)) g.destroyInstance(f, false);
+            g.destroyInstance(b, false);
+        }
+        cur->vars[vUp] = Value((double)ex->id); ex->vars[vDown] = Value((double)cur->id);
+        if (vAct >= 0) cur->vars[vAct] = Value(1.0);
+        if (vBtn >= 0) m->vars[vBtn] = Value((double)cur->id);
+        return;
+    }
+}
+static bool logroBotonActivo(Game& g) {
+    static int vAct = -2; if (vAct == -2) vAct = varByName(g, "active");
+    if (gLogroBoton < 0 || vAct < 0) return false;
+    Instance* b = g.findInstance(gLogroBoton); if (!b) return false;
+    const Value* v = b->vars.get(vAct); return v && v->truthy();
+}
 void cheatsStep(Game& g) {
     joyIconsApply(g);
-    logroScreenStep(g);
     {   // Correccion del port (9.2, 23-11): al bajar del tren el jugador se quedaba en depth 9 (detras de los edificios).
         // tram_travel_script pone depth 0 y pide el cambio de sala, pero en ese mismo frame el End Step del jugador ve
         // tram.go > 0 y lo vuelve a poner a 9. Solo el tren usa depth 9: si no hay un tren en marcha, se devuelve a 0.
@@ -1160,14 +1233,26 @@ void cheatsStep(Game& g) {
     if (gMsgFrames > 0) gMsgFrames--;
 }
 
+// Modo vertical: la ventana del juego pasa a 544x960 (girada en gfx) y el juego se escala a ese ancho. En la Vita
+// horizontal el juego ocupa 450x544; en vertical, 544x657.
+void giroPaso(Game& g) {
+    gWinW = gMods.vertical ? 544 : 960; gWinH = gMods.vertical ? 960 : 544;
+    gfx::setGiro(gMods.vertical);
+    static const int vh = varByName(g, "h_resolution"), vv = varByName(g, "v_resolution");
+    auto poner = [&](int var, int v) { if (var >= 0 && g.globals.count(var)) g.globals[var] = Value((double)v); };
+    poner(vh, gWinW); poner(vv, gWinH);
+}
+
 bool cheatsInput(Game& g, uint32_t b) {
     if (gMomoDraw) b |= (g.in.gpBtn[2] ? 512 : 0) | (g.in.gpBtn[3] ? 1024 : 0);   // cuadrado y triangulo
     uint32_t pr = b & ~gPrevBtn; gPrevBtn = b;
     auto clearPad = [&]() { for (bool& x : g.in.gpBtn) x = false; for (float& a : g.in.gpAxis) a = 0; };
-    if (!gMenuOpen && logroScreenInput(g, b, pr)) { clearPad(); return true; }   // pantalla de logros (opciones de la pausa)
+    if (!gMenuOpen && (pr & 16) && logroBotonActivo(g)) {   // confirmar sobre el boton "logros" del juego
+        gMenu = 2; gMenuOpen = true; gLogroList = true; gLogroDirecto = true; gLogroTop = 0; gRepeat = 0; clearPad(); return true;
+    }
     {   // pruebas (PC): VS_MODSABRIR="FRAME" abre MODS en ese frame; VS_MODSFUENTE=N la deja en esa fuente (como pulsar Der N veces)
         static const char* ab = std::getenv("VS_MODSABRIR"); static const char* fu = std::getenv("VS_MODSFUENTE");
-        if (ab && !gMenuOpen && g.frame == std::atoi(ab)) { gMenu = 2; gMenuOpen = true; if (!modVisible(gSelMods)) gSelMods = modStep(gSelMods, 1); gSelMods = M_FONT; if (fu) { gMods.font = std::atoi(fu); } }
+        if (ab && !gMenuOpen && g.frame == std::atoi(ab)) { gMenu = 2; gMenuOpen = true; if (!modVisible(gSelMods)) gSelMods = modStep(gSelMods, 1); gSelMods = M_FONT; if (fu) { gMods.font = std::atoi(fu); } if (std::getenv("VS_MODSLOGROS")) gLogroList = true; }
     }
     if (!gMenuOpen && kMenuMomo) {   // Momodora: SELECT es del juego; solo SELECT + L + R abre TRUCOS (sin MODS)
         if (gBlockInput) { if (b == 0) gBlockInput = false; else { clearPad(); return false; } }
@@ -1204,9 +1289,9 @@ bool cheatsInput(Game& g, uint32_t b) {
     if (gMenu == 2 && gLogroList) {   // lista de logros: arriba/abajo, X u O vuelve a MODS
         int n = logrosTotal();
         if (act & 1) gLogroTop = std::max(0, gLogroTop - 1);
-        if (act & 2) gLogroTop = std::min(std::max(0, n - 14), gLogroTop + 1);
-        if (pr & (16 | 32)) gLogroList = false;
-        if (pr & 64) { gLogroList = false; gMenuOpen = false; gBlockInput = true; }
+        if (act & 2) gLogroTop = std::min(std::max(0, n - kLogroFilas), gLogroTop + 1);
+        if (pr & (16 | 32)) { gLogroList = false; if (gLogroDirecto) { gLogroDirecto = false; gMenuOpen = false; gBlockInput = true; } }
+        if (pr & 64) { gLogroList = false; gLogroDirecto = false; gMenuOpen = false; gBlockInput = true; }
         return true;
     }
     if (gMenu == 2) {

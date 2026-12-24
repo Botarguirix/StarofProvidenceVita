@@ -192,7 +192,7 @@ VS_FN(window_set_fullscreen) { return Value(); }
 VS_FN(window_get_width) { return Value((double)gWinW); }
 VS_FN(window_get_height) { return Value((double)gWinH); }
 extern bool gMomoDraw;
-VS_FN(window_set_size) { if (gMomoDraw) return Value(); /* Momodora: la ventana es la pantalla (960x544) */ gWinW = std::max(1, a[0].ival()); gWinH = std::max(1, a[1].ival()); return Value(); }
+VS_FN(window_set_size) { return Value(); }   // en la Vita la ventana es la pantalla (960x544)
 VS_FN(window_set_caption) { return Value(); }
 VS_FN(highscore_add) { return Value(); }
 VS_FN(highscore_value) { return Value(0.0); }

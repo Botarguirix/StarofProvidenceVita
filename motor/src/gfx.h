@@ -95,6 +95,7 @@ Perf& perf();                        // contadores acumulados; el llamador los r
 int gpuFreeMB();                     // memoria libre de vitaGL en MB (PC: -1)
 void setDiscard(bool d);   // frame sin GPU: logica y eventos Draw si, dibujo no (ver gfx.cpp)
 bool discarding();
+void setGiro(int giro);   // modo vertical: 0 no, 1 cruceta abajo, 2 cruceta arriba
 extern bool gUploadDebug;   // anota cada subida de pagina (save/drawdebug)
 void debugEvict(int tex);   // diagnostico: descarga una pagina
 void flushLog();   // vuelca los mensajes guardados antes de tener gLogHook

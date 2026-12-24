@@ -48,12 +48,15 @@ Todavía no hay versión para instalar ni conversor de datos para usuarios. Ver 
 | Cruceta / stick izquierdo | Moverse |
 | X | Confirmar |
 | ○ | Atrás en menús |
-| □ (o panel trasero derecho) | Disparar |
+| Stick derecho | Apuntar y disparar solo |
+| R | Disparar |
 | △ | Mapa |
-| L (o panel trasero izquierdo) | Dash |
-| R | Bomba |
+| L | Dash |
+| □ | Bomba |
 | START | Pausa |
-| SELECT | Menú MODS (fuente, tamaño del texto, panel trasero) |
+| SELECT | Menú MODS (fuente, tamaño del texto, pantalla horizontal o vertical, logros; panel trasero, apagado por defecto) |
+
+Los logros también están en las opciones del juego (menú principal y pausa). En vertical se giran la imagen, la cruceta y los sticks.
 
 
 ### Compilar

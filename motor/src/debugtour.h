@@ -15,6 +15,7 @@ void debugTourAfterFrame(Game& g, double stepMs, double drawMs, double frameMs);
 // true si el juego debe quedarse en pausa este frame; si un menu esta abierto (o se acaba de cerrar y siguen botones
 // pulsados) borra la entrada del mando para el juego.
 bool cheatsInput(Game& g, uint32_t buttons);
+void giroPaso(Game& g);   // aplica MODS > Pantalla (cada frame, antes del paso)
 
 // Opciones del menu de MODS (save/mods.ini): no son trampas, son ajustes del port.
 struct ModsCfg {
@@ -22,7 +23,8 @@ struct ModsCfg {
     int font = 0;    // 0 original; fuente del sistema de la Vita: 1 negrita, 2 normal, 3 estrecha, 4 con remates (9.9)
     int tsize = 100; // tamano del texto en % (9.9): 100, 90, 80, 70
     int icons = 1;   // 1 iconos de botones de la Vita, 0 nombres originales (mando de Xbox)
-    int touch = 1;   // panel trasero: 0 apagado, 1 solo arriba (como Shotgun King Vita), 2 entero (mitades)
+    int vertical = 0;   // pantalla: 0 horizontal, 1 vertical con la cruceta abajo, 2 con la cruceta arriba
+    int touch = 0;   // panel trasero: 0 apagado, 1 solo arriba (como Shotgun King Vita), 2 entero (mitades)
     int fog = 4;     // barreras de jefe (TRUCOS): 0 original, 1 una pasada, 2 ligeras, 3 solidas, 4 minimas (mods.ini barreras=)
     int orbes = 0;   // orbes de Moka (TRUCOS): 0 original, 1 agrupados (todas las capas normales y luego todos los brillos)
     // mandos (mod de la ficha de controles): boton de cada accion, para "Mando" y "Mando (alt.)". Acciones: saltar, golpear, arco,

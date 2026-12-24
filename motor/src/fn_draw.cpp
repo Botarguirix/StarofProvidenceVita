@@ -1124,8 +1124,9 @@ void Game::draw() {
 void (*gOverlayHook)(Game&) = nullptr;
 void (*gPreDrawHook)(Game&) = nullptr;
 void (*gViewDrawHook)(Game&) = nullptr;
-void overlayBegin(Game& g) { (void)g; gfx::setCamera(0, 0, gWinW, gWinH, 0, 0, gWinW, gWinH, 0); gfx::setBlend(0); }
-void overlaySize(int& w, int& h) { w = gWinW; h = gWinH; }
+// En vertical la pantalla mide 544 de ancho y los menus del port 640: se dibujan sobre 660 y se encogen
+void overlaySize(int& w, int& h) { w = gWinW; h = gWinH; if (w < 660) { h = h * 660 / w; w = 660; } }
+void overlayBegin(Game& g) { (void)g; int w, h; overlaySize(w, h); gfx::setCamera(0, 0, w, h, 0, 0, gWinW, gWinH, 0); gfx::setBlend(0); }
 void overlayRect(float x1, float y1, float x2, float y2, uint32_t bgr, float alpha) {
     float xy[8] = {x1, y1, x2, y1, x2, y2, x1, y2}; float uv[8] = {0, 0, 0, 0, 0, 0, 0, 0};
     uint32_t cc[4] = {bgr, bgr, bgr, bgr};
@@ -1141,7 +1142,9 @@ void overlayText(Game& g, double x, double y, const std::string& s, double scale
     scale *= gTextoMult;
     int f = g.fontCur, ha = g.drawHalign, va = g.drawValign;
     g.fontCur = fo; g.drawHalign = 0; g.drawValign = 0;
-    g.drawText(x, y, s, scale, scale, 0, bgr, bgr, bgr, bgr, alpha, -1, -1);
+    std::string t = s;   // la fuente original de Star of Providence no tiene mayusculas (salian huecos): con ella se escribe en minusculas
+    if (gMods.font < 1 || gMods.font >= letraTotal()) for (char& ch : t) if (ch >= 'A' && ch <= 'Z') ch += 32;
+    g.drawText(x, y, t, scale, scale, 0, bgr, bgr, bgr, bgr, alpha, -1, -1);
     g.fontCur = f; g.drawHalign = ha; g.drawValign = va;
 }
 

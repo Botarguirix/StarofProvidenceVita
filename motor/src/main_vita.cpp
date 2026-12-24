@@ -578,9 +578,19 @@ int main(int, char**) {
             if (padlog < 0) padlog = vs::testFileExists(saveDir, "padlog") ? 1 : 0;
             if (padlog && b != lastRaw) { lastRaw = b; vs::logf("[mando] botones 0x%08X (normal 0x%08X)\n", (unsigned)b, (unsigned)pad.buttons); }
         }
+        vs::giroPaso(game);
+        // el giro de la cruceta no cambia mientras hay una direccion pulsada: al elegir vertical en el menu, esa misma
+        // pulsacion no cuenta como otra direccion (el cursor saltaba una fila)
+        static int giro = 0; if (!(b & (SCE_CTRL_UP | SCE_CTRL_RIGHT | SCE_CTRL_DOWN | SCE_CTRL_LEFT))) giro = vs::gMods.vertical;
+        if (giro) {   // vertical: la cruceta se gira para que "arriba" siga siendo arriba en la imagen
+            static const uint32_t phys[4] = {SCE_CTRL_UP, SCE_CTRL_RIGHT, SCE_CTRL_DOWN, SCE_CTRL_LEFT};
+            uint32_t nb = b & ~(SCE_CTRL_UP | SCE_CTRL_RIGHT | SCE_CTRL_DOWN | SCE_CTRL_LEFT);
+            for (int k = 0; k < 4; k++) if (b & phys[(k + (giro == 1 ? 1 : 3)) % 4]) nb |= phys[k];
+            b = nb;
+        }
         bool* g = game.in.gpBtn;
         g[0] = b & SCE_CTRL_CROSS; g[1] = b & SCE_CTRL_CIRCLE; g[2] = g[3] = false;
-        g[4] = b & SCE_CTRL_LTRIGGER; g[5] = b & SCE_CTRL_SQUARE; g[6] = b & SCE_CTRL_TRIANGLE; g[7] = b & SCE_CTRL_RTRIGGER;   // LB esquivar, RB disparo, LT mapa, RT bomba (los de serie del juego)
+        g[4] = b & SCE_CTRL_LTRIGGER; g[5] = b & SCE_CTRL_RTRIGGER; g[6] = b & SCE_CTRL_TRIANGLE; g[7] = b & SCE_CTRL_SQUARE;   // LB esquivar (L), RB disparo (R), LT mapa (triangulo), RT bomba (cuadrado); el stick derecho apunta y dispara solo
         g[8] = b & SCE_CTRL_SELECT; g[9] = b & SCE_CTRL_START; g[10] = false; g[11] = false;
         g[12] = b & SCE_CTRL_UP; g[13] = b & SCE_CTRL_DOWN; g[14] = b & SCE_CTRL_LEFT; g[15] = b & SCE_CTRL_RIGHT;
         SceTouchData touch{};
@@ -592,6 +602,10 @@ int main(int, char**) {
         auto axis = [](uint8_t v) { float f = (v - 128) / 127.f; return std::fabs(f) < 0.15f ? 0.f : std::max(-1.f, std::min(1.f, f)); };
         game.in.gpAxis[0] = axis(pad.lx); game.in.gpAxis[1] = axis(pad.ly);
         game.in.gpAxis[2] = axis(pad.rx); game.in.gpAxis[3] = axis(pad.ry);
+        if (giro) for (int s = 0; s < 4; s += 2) {   // y los dos sticks igual
+            const float px = game.in.gpAxis[s], py = game.in.gpAxis[s + 1];
+            game.in.gpAxis[s] = giro == 1 ? py : -py; game.in.gpAxis[s + 1] = giro == 1 ? -px : px;
+        }
 
         // Dibujo a 30 fps cuando la logica no llega (regla del proyecto: minimo 30 fps en las salas exigentes): si el
         // frame anterior se paso del presupuesto, este ejecuta logica y eventos Draw pero no dibuja ni espera a la
