@@ -14,7 +14,9 @@ static int varN(Game& g, const char* n) { for (size_t k = 0; k < g.d.varNames.si
 static std::string gBotDir;
 static int env(const char* n, int d) {
     if (const char* e = std::getenv(n)) return std::atoi(e);
+#ifndef VS_PUBLICO   // el VPK para jugar no se maneja solo
     if (std::FILE* f = std::fopen((gBotDir + "/bot.txt").c_str(), "r")) { char w[64]; int v; while (std::fscanf(f, "%63s %d", w, &v) == 2) if (!std::strcmp(w, n)) { d = v; break; } std::fclose(f); }
+#endif
     return d;
 }
 void botPaso(Game& g) {

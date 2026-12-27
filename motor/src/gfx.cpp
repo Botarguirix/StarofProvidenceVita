@@ -28,6 +28,20 @@
 #ifndef GL_MAX
 #define GL_MAX 0x8008
 #endif
+#ifndef GL_COMBINE
+#define GL_COMBINE 0x8570
+#define GL_COMBINE_RGB 0x8571
+#define GL_COMBINE_ALPHA 0x8572
+#endif
+#ifndef GL_SRC0_RGB
+#define GL_SRC0_RGB 0x8580
+#define GL_SRC0_ALPHA 0x8588
+#define GL_SRC1_ALPHA 0x8589
+#endif
+#ifndef GL_CONSTANT
+#define GL_CONSTANT 0x8576
+#define GL_PRIMARY_COLOR 0x8577
+#endif
 #ifndef GL_FRAGMENT_SHADER
 #define GL_FRAGMENT_SHADER 0x8B30
 #define GL_VERTEX_SHADER 0x8B31
@@ -859,6 +873,19 @@ static GLenum gmBlend(int b) {
 void setBlendExt(int s, int d) { setBlendState(0, gmBlend(s), gmBlend(d)); }
 void setFilter(bool linear) { gWantLinear = linear; markState(); }
 void setRepeat(bool r) { gWantRepeat = r; markState(); }
+void setFog(bool on, uint32_t bgr) {
+    static bool activa = false; static uint32_t color = 0;
+    if (on == activa && (!on || bgr == color)) return;
+    flush(); activa = on; color = bgr;
+    if (on) {   // combinador: color = la constante, alfa = textura x vertice
+        GLfloat c[4] = {(bgr & 255) / 255.f, ((bgr >> 8) & 255) / 255.f, ((bgr >> 16) & 255) / 255.f, 1.f};
+        glTexEnvfv(GL_TEXTURE_ENV, GL_TEXTURE_ENV_COLOR, c);
+        glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_COMBINE);
+        glTexEnvi(GL_TEXTURE_ENV, GL_COMBINE_RGB, GL_REPLACE); glTexEnvi(GL_TEXTURE_ENV, GL_SRC0_RGB, GL_CONSTANT);
+        glTexEnvi(GL_TEXTURE_ENV, GL_COMBINE_ALPHA, GL_MODULATE);
+        glTexEnvi(GL_TEXTURE_ENV, GL_SRC0_ALPHA, GL_TEXTURE); glTexEnvi(GL_TEXTURE_ENV, GL_SRC1_ALPHA, GL_PRIMARY_COLOR);
+    } else glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
+}
 
 uint64_t gVertsTotal = 0, gDrawsTotal = 0;   // vertices y lotes enviados (perfilador de dibujo)
 void flush();

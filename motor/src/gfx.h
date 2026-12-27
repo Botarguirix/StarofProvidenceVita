@@ -19,6 +19,8 @@ void setBlend(int mode);            // bm_normal 0, bm_add 1, bm_max 2, bm_subtr
 void setBlendExt(int src, int dst); // bm_zero 1 .. bm_src_alpha_sat 11 (GMS)
 void setFilter(bool linear);
 void setRepeat(bool repeat);
+// gpu_set_fog del juego (solo 0..1 en 2D): la silueta de lo dibujado en un color; el alfa sigue igual. Los shaders del juego no la aplican.
+void setFog(bool on, uint32_t bgr);
 // tex: >= 0 pagina, <= -1000 dinamica, -1 blanco. uv en pixeles de textura.
 void quad(int tex, const float xy[8], const float uvPix[8], const uint32_t bgr[4], float alpha);
 // grabacion de quads (atajos que dibujan lo mismo varias veces en un frame): con un vector puesto, quad() anota la textura

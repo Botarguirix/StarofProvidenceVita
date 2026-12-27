@@ -10,7 +10,7 @@
 
 Port nativo en estudio: un motor propio que lee **tu copia** de Star of Providence. No es un emulador.
 
-**Versión 1.0.0** · Title ID `STPR00001`. [Descargar el VPK y el conversor](https://github.com/Botarguirix/StarofProvidenceVita/releases).
+**Versión 1.0.1** · Title ID `STPR00001`. [Descargar el VPK y el conversor](https://github.com/Botarguirix/StarofProvidenceVita/releases).
 
 ### 🤖 Proyecto 100 % "vibecoded"
 Todo (código, herramientas, pruebas y documentación) lo ha escrito una IA; la persona dirige, decide y presta su consola. Puede haber errores sin revisar a mano.
@@ -29,7 +29,7 @@ Herramienta: Claude Code.
 - Star of Providence es de sus autores. Proyecto de fans sin ánimo de lucro, sin relación con el estudio, Valve ni Sony. Tener una copia no da permiso para redistribuirla.
 
 ### Versión de Steam necesaria
-Star of Providence (App ID 603960), rama `legacyrotp`, datos de la versión de Linux. Archivo `assets/game.unx`:
+Star of Providence (App ID 603960), rama `legacyrotp` (**build 12043418**), datos de la versión de Linux. Archivo `assets/game.unx`:
 11 078 912 bytes, SHA-256 `80b6cddc58a653de52727ded3a5e3afbd3cfe49df4ada578c8f8401528582a86`.
 
 ```powershell
@@ -85,7 +85,7 @@ Star of Providence: Team D-13. Port: VitaSDK, vitaGL, vitaShaRK, libvorbis, zlib
 
 ## English
 
-A native port in progress: a custom runner that reads **your own copy** of Star of Providence (not an emulator). Version **1.0.0**.
+A native port in progress: a custom runner that reads **your own copy** of Star of Providence (not an emulator). Version **1.0.1**.
 
 **Install:** from [releases](https://github.com/Botarguirix/StarofProvidenceVita/releases) get `vsvita.vpk` and `conversor-windows.zip`; drag your game folder onto `CONVERTIR.bat`, copy `para_la_vita/ux0/data/starofprovidence` to `ux0:data/` on the Vita and install the VPK with VitaShell.
 

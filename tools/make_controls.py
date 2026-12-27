@@ -33,7 +33,7 @@ def f(t, b=False): return ImageFont.truetype('C:/Windows/Fonts/' + ('segoeuib.tt
 def sim(t): return ImageFont.truetype('C:/Windows/Fonts/seguisym.ttf', t * s)
 TIT, GRIS, LIN = (20, 35, 68), (84, 100, 134), (112, 137, 180)
 d.text((64 * s, 36 * s), 'Star of Providence · PS Vita', font=f(46, True), fill=TIT)
-d.text((1856 * s, 52 * s), 'v1.0.0', font=f(30), fill=TIT, anchor='ra')
+d.text((1856 * s, 52 * s), 'v1.0.1', font=f(30), fill=TIT, anchor='ra')
 def linea(*pts):
     d.line([(x * s, y * s) for x, y in pts], fill=LIN, width=4 * s, joint='curve'); x, y = pts[-1]
     d.ellipse(((x - 6) * s, (y - 6) * s, (x + 6) * s, (y + 6) * s), fill=(235, 242, 255), outline=LIN, width=3 * s)
@@ -54,6 +54,6 @@ rotulo(1540, 588, 'Confirmar', 'Confirm', simbolo='✕');        linea((1523, 60
 rotulo(1540, 704, 'START: pausa', 'START: pause');             linea((1523, 723), (1404, 696))
 rotulo(1262, 822, 'SELECT: menú MODS', 'SELECT: MODS menu', True); linea((1272, 842), (1297, 693))
 d.rounded_rectangle((64 * s, 916 * s, 1856 * s, 1046 * s), 22 * s, fill=(255, 255, 255), outline=(200, 212, 235), width=2 * s)
-d.text((96 * s, 938 * s), 'Stick derecho: apunta y dispara solo. Panel trasero apagado; se activa en MODS (dash y disparo).', font=f(28), fill=TIT)
-d.text((96 * s, 988 * s), 'Right stick: aim and auto-fire. Rear pad off; enable it in MODS (dash and fire).', font=f(28), fill=GRIS)
+d.text((96 * s, 938 * s), 'Stick derecho: apunta y dispara solo.', font=f(28), fill=TIT)
+d.text((96 * s, 988 * s), 'Right stick: aim and auto-fire.', font=f(28), fill=GRIS)
 im.resize((W, H), Image.LANCZOS).save(R / 'docs/controls.png', optimize=True)

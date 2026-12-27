@@ -1,6 +1,6 @@
 # Star of Providence PS Vita: ROADMAP
 
-Actualizado: 23-12-2026. Reglas comunes: `D:\Proyectos\_VitaComun`. Viabilidad: [VIABILIDAD.md](VIABILIDAD.md).
+Actualizado: 27-12-2026. Reglas comunes: `D:\Proyectos\_VitaComun`. Viabilidad: [VIABILIDAD.md](VIABILIDAD.md).
 
 **Leyenda:** ✅ visto en la Vita · 🖥️ hecho solo en PC · 🟡 hecho sin verificar · ⬜ sin empezar
 
@@ -49,7 +49,7 @@ Palanca izquierda mover · palanca derecha apuntar y disparar · L esquivar · R
 ## Fase 3 · Juego completo
 - ⬜ Filtro CRT encendido (sin medir), jefes uno a uno, guardado y continuar, menú MODS con fuentes, táctil, partida completa del usuario.
 - ⬜ Quitar lo que queda propio de Sea Salt en MODS (criaturas, oro, barreras).
-- ⬜ `gpu_set_fog` (un enemigo, `obj_microcore`) no tiene efecto.
+- 🖥️ `gpu_set_fog` (25-12; contorno verde de `obj_microcore`): dibuja la silueta en el color pedido y respeta la transparencia. Visto en PC con el enemigo en pantalla (27-12). En Vita3K, 50 s con él y sin él: sin cierres ni diferencia de ritmo. ⬜ Sin probar en la Vita (usa el combinador de vitaGL).
 
 ## Fase 4 · Publicación
 - ⬜ Convertidor en PC; ningún dato ni código del juego en el repositorio.
@@ -109,3 +109,16 @@ Palanca izquierda mover · palanca derecha apuntar y disparar · L esquivar · R
 - ⬜ Conocido: el VPK público no lleva los atajos personales, así que generar un piso puede tardar segundos (2,6-4,6 s medidos antes de esos atajos, `sop-p4`).
 - ⬜ Conocido: la lentitud con láseres que vio el usuario sigue sin reproducirse.
 - ✅ VPK público 1.0.0 visto en la Vita (PCH-1001, 444/222 MHz, por registro y ajustes guardados, sin capturas): arranca con los datos del conversor, intro y primera sala a 60, menú MODS, y vertical en los dos sentidos con los botones girados. Sin probar en este VPK: partida completa y generación de pisos.
+
+## LiveArea y pantalla de carga (25-12-2026, imágenes del usuario)
+- 🖥️ VPK personal (`sop-p18`): burbuja, fondo, botón Iniciar (el PNG del logo con fondo transparente), imagen de arranque y pantalla de carga con barra y versión (`Steam legacyrotp (build 12043418)`, por el tamaño de `game.vsd`). Norma: VitaComun 26.
+- 🖥️ Arte en `motor/vita/sce_sys_personal/` (`tools/make_livearea_personal.py`), fuera de git y del VPK público; este lleva arte propio y la carga sobre un degradado.
+- ⬜ Sin ver en la Vita. Los tramos de la barra no están repartidos según tiempos medidos.
+- ⬜ Falta de la norma 26: pantalla inicial con volumen e idioma.
+
+## Versión 1.0.1 (27-12-2026, pedida por el usuario)
+- 🖥️ Lleva lo hecho desde la 1.0.0: niebla de `obj_microcore` y pantalla de carga (en el VPK público, sobre un degradado y con la versión del juego).
+- 🖥️ `save/bot.txt` se leía también en el VPK público, aunque la 1.0.0 decía ignorar los archivos de prueba. Ahora no se lee.
+- 🖥️ El mapa de controles decía que el panel trasero se activa en MODS; esa opción ya no existe.
+- 🖥️ VPK público en Vita3K: arranca con los datos del conversor, pasa la carga y llega a la intro. Sin capturas (la ventana sale en blanco).
+- ⬜ Sin probar en la Vita: por eso se publica como preliminar y la 1.0.0 sigue siendo la recomendada.

@@ -218,7 +218,7 @@ VS_FN(draw_path) {   // absoluto: en sus coordenadas; si no, empezando en (x, y)
 VS_FN(gpu_set_blendenable) { if (a[0].truthy()) gfx::setBlend(g.blendMode); else gfx::setBlendExt(2, 1); return Value(); }   // sin mezcla: uno, cero
 VS_FN(gpu_set_blendmode_ext_sepalpha) { gfx::setBlendExt(a[0].ival(), a[1].ival()); return Value(); }
 NADA(gpu_set_alphatestenable)   // el umbral por defecto es 0: solo descartaria pixeles invisibles
-VS_FN(gpu_set_fog) { if (a[0].truthy()) g.warnOnce("gpu_set_fog sin efecto"); return Value(); }
+VS_FN(gpu_set_fog) { gfx::setFog(a[0].truthy(), (uint32_t)a[1].ival() & 0xFFFFFF); return Value(); }
 VS_FN(draw_triangle_color) {
     float xy[6]; for (int k = 0; k < 6; k++) xy[k] = (float)a[k].num(); uint32_t cc[3] = {col(a[6]), col(a[7]), col(a[8])}; float d = (float)g.drawAlpha, al[3] = {d, d, d};
     if (a[9].truthy()) for (int k = 0; k < 3; k++) { int q = (k + 1) % 3; gfx::line(xy[k * 2], xy[k * 2 + 1], xy[q * 2], xy[q * 2 + 1], cc[k], cc[q], d, 1); } else gfx::tris(-1, 3, xy, nullptr, cc, al);

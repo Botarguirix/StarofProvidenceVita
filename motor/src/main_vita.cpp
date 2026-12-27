@@ -24,6 +24,7 @@
 #include <malloc.h>
 #include <cstring>
 #include <functional>
+#include "carga.h"
 #include "sysmutex.h"
 #include <pthread.h>
 #include "convert.h"
@@ -98,6 +99,38 @@ static int audioThread(SceSize, void*) {
     sceAudioOutOutput(port, nullptr);
     sceAudioOutReleasePort(port);
     return 0;
+}
+
+// Pantalla de carga (VitaComun 26): imagen del VPK personal (app0:carga.png; sin ella, un degradado), paso, barra y la version del juego.
+// Se dibuja con GL directo porque gfx aun no esta iniciado; deja el estado como lo espera gfx.
+static std::string gVersionJuego;
+static void pantallaCarga(const char* paso, float fraccion) {
+    static GLuint tex = 0; static std::vector<uint8_t> rgba;
+    if (!paso) { carga::cerrar(); std::vector<uint8_t>().swap(rgba); if (tex) glDeleteTextures(1, &tex); tex = 0; return; }
+    if (!tex) {
+        carga::abrir("app0:carga.png", "app0:fuentes/Jersey_15.ttf");
+        glGenTextures(1, &tex); glBindTexture(GL_TEXTURE_2D, tex);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, carga::W, carga::H, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    }
+    carga::Estado e; e.titulo = "Cargando"; e.paso = paso; e.fraccion = fraccion; e.version = gVersionJuego;
+    carga::pinta(e, rgba); if (rgba.empty()) return;
+    glBindTexture(GL_TEXTURE_2D, tex); glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, carga::W, carga::H, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+    static const float v[8] = {-1, 1, 1, 1, -1, -1, 1, -1}, t[8] = {0, 0, 1, 0, 0, 1, 1, 1};
+    glViewport(0, 0, 960, 544); glMatrixMode(GL_PROJECTION); glLoadIdentity(); glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+    glDisable(GL_BLEND); glEnable(GL_TEXTURE_2D); glColor4f(1, 1, 1, 1);
+    glEnableClientState(GL_VERTEX_ARRAY); glEnableClientState(GL_TEXTURE_COORD_ARRAY); glDisableClientState(GL_COLOR_ARRAY);
+    glVertexPointer(2, GL_FLOAT, 0, v); glTexCoordPointer(2, GL_FLOAT, 0, t); glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    glEnableClientState(GL_COLOR_ARRAY); glEnable(GL_BLEND); glBindTexture(GL_TEXTURE_2D, 0);
+    vglSwapBuffers(GL_FALSE);
+}
+// Version del juego original: los datos convertidos salen iguales byte a byte, asi que basta el tamano de game.vsd.
+// Admitir otra version = anadir una fila.
+static std::string versionJuego(const std::string& vsd) {
+    static const struct { long long tam; const char* nombre; } tabla[] = {{13621344, "Steam legacyrotp (build 12043418)"}};
+    SceIoStat s; if (sceIoGetstat(vsd.c_str(), &s) < 0) return "";
+    for (auto& f : tabla) if ((long long)s.st_size == f.tam) return f.nombre;
+    return "Versi\xC3\xB3n del juego sin reconocer";
 }
 
 static void showError(const std::string& msg) {
@@ -426,10 +459,13 @@ int main(int, char**) {
         gfx::gRelojMs = []() { return sceKernelGetProcessTimeWide() / 1000.0; };
         vs::gVsdClock = []() { return sceKernelGetProcessTimeWide() / 1000.0; };
         bootMark("leyendo game.vsd");
+        gVersionJuego = versionJuego(dataDir + "/game.vsd");
+        pantallaCarga("Leyendo los datos del juego", 0.05f);
         if (!tmp.load(dataDir + "/game.vsd", err)) {
             showError("No se encuentran los datos del juego.\n\nConviertelos en tu PC con tu copia original\n(CONVERTIR.bat) y copia las carpetas\nvsdata y game a ux0:data/starofprovidence/\n\n(" + err + ")");
             sceKernelExitProcess(0); return 0;
         }
+        pantallaCarga("Preparando las texturas", 0.55f);
         // texturas DXT (.vdx): ~190 MB todas; el resto de la memoria de vitaGL queda para buffers
         gfx::init(dataDir + "/tex", (size_t)156 * 1024 * 1024);   // 1.11: de 189 MB de paginas, menos recargas al volver a una sala
         for (size_t i = 0; i < tmp.textures.size(); i++) gfx::setPageSize((int)i, tmp.textures[i].w, tmp.textures[i].h);
@@ -443,6 +479,7 @@ int main(int, char**) {
     { SceIoStat sst; if (sceIoGetstat((saveDir + "/sinatajos").c_str(), &sst) >= 0) vs::gYycSinAtajos = true; }   // atajos nativos desactivados (comparar)
     if (vs::testFileExists(saveDir, "sincachefog")) setenv("VS_SINCACHEFOG", "1", 1);   // comparar: barreras de jefe sin repetir los quads grabados
     game.in.gpConnected = true;   // antes de crear la primera sala: el juego mira si hay mando solo al arrancar
+    pantallaCarga("Iniciando el juego", 0.7f);
     if (!game.init(dataDir, gameDir, saveDir, err)) { showError("Error al iniciar: " + err); bgio::flush(); sceKernelExitProcess(0); return 0; }
     if (!gRespaldoMsg.empty()) vs::logf("%s%c", gRespaldoMsg.c_str(), 10);
     logf("[sistema] CPU %d MHz, GPU %d MHz | DMR: %s | 4.o nucleo: %s | memoria vitaGL libre: VRAM %u MB, RAM %u MB, phycont %u MB, total %u MB\n",
@@ -455,7 +492,9 @@ int main(int, char**) {
 #ifdef VS_PERFIL
     { extern void perfilInicia(void*); perfilInicia((void*)&main); }
 #endif
+    pantallaCarga("Preparando los efectos", 0.85f);
     bootMark("init ok"); vs::probarShaders(game);
+    pantallaCarga("Listo", 1.0f); pantallaCarga(nullptr, 0);
     logf("[arranque] game.vsd: lectura %.0f ms, analisis %.0f ms\n", vs::gVsdReadMs, vs::gVsdParseMs);
     if (vs::testFileExists(saveDir, "yycperfil")) {   // Momodora: perfilador de la logica traducida; un numero dentro = umbral de "evento lento" en us
         vs::gYycPerf = true;
