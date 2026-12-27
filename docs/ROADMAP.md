@@ -121,11 +121,13 @@ Palanca izquierda mover · palanca derecha apuntar y disparar · L esquivar · R
 - 🖥️ `save/bot.txt` se leía también en el VPK público, aunque la 1.0.0 decía ignorar los archivos de prueba. Ahora no se lee.
 - 🖥️ El mapa de controles decía que el panel trasero se activa en MODS; esa opción ya no existe.
 - 🖥️ VPK público en Vita3K: arranca con los datos del conversor, pasa la carga y llega a la intro. Sin capturas (la ventana sale en blanco).
-- ⬜ Sin probar en la Vita: por eso se publica como preliminar y la 1.0.0 sigue siendo la recomendada.
+- Se publicó como preliminar; la sustituye la 1.1.0.
 
 ## Versión 1.1.0 (27-12-2026, pedida por el usuario): el conversor va dentro del VPK
 - 🖥️ Como Shotgun King: se copia la carpeta `assets` original a `ux0:data/starofprovidence/` y el primer arranque la convierte (`runConversion`, `main_vita.cpp`), con versión, espacio y avance en la pantalla de carga.
 - 🖥️ Las texturas se decodifican por franjas (`PngFilas`, `convert.cpp`): con stb, la de 4096×4096 pedía ~128 MB y fallaba con el heap de 130 MB.
 - 🖥️ Vita3K, mismo VPK: conversión desde cero, reanudada tras un corte real y con una textura corrupta: datos idénticos byte a byte a los del PC, y llega a la intro. Con otra versión de `game.unx` o sin datos, se para sin convertir. Con datos de la 1.0.x, no reconvierte.
-- ⬜ Sin probar en la Vita: cuánto tarda la conversión y la pantalla.
+- 🎮 Vita (PCH-1101, 444/222 MHz, 27-12): conversión desde cero en unos 18 s y 90 archivos idénticos a los del PC. Pantallas de conversión y de carga vistas. Parte del tutorial y del piso 1, unos 20 min, sin cierres. **Marcada como estable.**
+- 🎮 Rendimiento: intro, base y tutorial a 60. Primera sala con combate del piso 1 (unas 250 instancias): 45-50 fps, lógica 13-15 ms y dibujo 6,5 ms por cuadro. Igual en el VPK público y en el personal (`sop-p19`, sin AOT). La 1.0.0 solo se midió en la primera sala: no se sabe si es anterior.
+- ⬜ Bajar el coste de la lógica en combate. ⬜ Partida completa, jefes y Microcore en la Vita.
 - ⬜ La lista de logros sigue necesitando el conversor de PC (sale de la página de Steam).

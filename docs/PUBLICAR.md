@@ -1,6 +1,6 @@
 **El conversor ya va dentro del VPK.** Copias la carpeta `assets` de tu juego a la Vita y el primer arranque prepara los datos: no hace falta convertir nada en el PC.
 
-> **Versión preliminar: todavía no se ha probado en una PS Vita real.** Solo en PC y en el emulador Vita3K. Si prefieres lo ya probado en consola, usa la [v1.0.0](https://github.com/Botarguirix/StarofProvidenceVita/releases/tag/v1.0.0).
+> **Versión estable, probada en una PS Vita real** (PCH-1101). En combate puede bajar de 60 fps: mira «Problemas conocidos».
 
 Port nativo de **Star of Providence** a PS Vita: un motor propio que lee **tu copia** del juego. No es un emulador.
 
@@ -25,8 +25,10 @@ Hacen falta unos 50 MB para `assets` y 40 MB libres más. No borres `assets` des
 
 ## Estado comprobado
 - Vita3K, con este mismo VPK: conversión desde cero y tras un corte, con datos idénticos a los del conversor de PC, hasta la intro.
-- PS Vita real: **sin probar**, incluido cuánto tarda la conversión. Tampoco una partida completa con este VPK.
+- PS Vita real (PCH-1101, este mismo VPK): conversión desde cero en unos 18 segundos, con datos idénticos a los del conversor de PC. Intro, menú, parte del tutorial y combate en el piso 1, unos 20 minutos en total, sin cierres.
+- **Sin probar en consola con esta versión:** una partida completa, los jefes, los pisos siguientes y el contorno de Microcore.
 
 ## Problemas conocidos
 - Generar un piso nuevo puede dejar la pantalla parada unos segundos (2,6-4,6 s medidos en una versión anterior).
+- **En salas con combate puede ir a unos 45-50 fps** en vez de 60, y el juego se nota algo más lento (medido en el piso 1). La intro y las salas tranquilas van a 60.
 - Algunos efectos, como los láseres, pueden ralentizar el juego.
