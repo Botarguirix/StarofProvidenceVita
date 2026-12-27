@@ -27,6 +27,9 @@ struct Chunk {
     float f32(uint32_t a) const { float v = 0; if (has(a)) std::memcpy(&v, &d[a - base], 4); return v; }
 };
 
+// newlib escribe y lee de 1 KB en 1 KB: en la Vita, muy lento sin un bufer mayor
+static FILE* abre(const std::string& p, const char* modo) { FILE* f = std::fopen(p.c_str(), modo); if (f) std::setvbuf(f, nullptr, _IOFBF, 64 * 1024); return f; }
+
 struct Out {
     FILE* f = nullptr;
     void raw(const void* p, size_t n) { std::fwrite(p, 1, n, f); }
@@ -45,7 +48,7 @@ struct Data {
     std::string err;
 
     bool open(const std::string& path) {
-        f = std::fopen(path.c_str(), "rb");
+        f = abre(path, "rb");
         if (!f) { err = "no se puede abrir " + path; return false; }
         char hd[8];
         if (std::fread(hd, 1, 8, f) != 8 || std::memcmp(hd, "FORM", 4) != 0) { err = "data.win no es un archivo FORM de GameMaker"; return false; }
@@ -162,7 +165,7 @@ bool convertVsd(const std::string& dataWin, const std::string& outDir, std::stri
     if (dw.chunks.count("PATH")) {
         Chunk path;
         if (dw.load("PATH", path)) {
-            Out po; po.f = std::fopen((vsdata + "/paths.bin").c_str(), "wb");
+            Out po; po.f = abre((vsdata + "/paths.bin"), "wb");
             if (po.f) {
                 std::vector<uint32_t> pp = ptrList(path, path.base);
                 po.raw("VSP1", 4); po.u32((uint32_t)pp.size());
@@ -177,7 +180,7 @@ bool convertVsd(const std::string& dataWin, const std::string& outDir, std::stri
     }
     // ---- lineas de tiempo (TMLN) en vsdata/timelines.bin: "VST1", n, y por cada una nombre, momentos (paso, codigo)
     if (Chunk tl; dw.chunks.count("TMLN") && dw.load("TMLN", tl)) {
-        std::vector<uint32_t> tp = ptrList(tl, tl.base); Out t; t.f = tp.empty() ? nullptr : std::fopen((vsdata + "/timelines.bin").c_str(), "wb");
+        std::vector<uint32_t> tp = ptrList(tl, tl.base); Out t; t.f = tp.empty() ? nullptr : abre((vsdata + "/timelines.bin"), "wb");
         if (t.f) {
             t.raw("VST1", 4); t.u32((uint32_t)tp.size());
             for (uint32_t p : tp) {
@@ -195,11 +198,11 @@ bool convertVsd(const std::string& dataWin, const std::string& outDir, std::stri
         for (size_t k = 0; k < sp.size(); k++)
             for (int j = 0; j < 4; j++) {
                 const std::string& src = S(sh.u32(sp[k] + 8 + 4 * j));
-                if (FILE* f = std::fopen((vsdata + "/shaders/" + std::to_string(k) + "." + ext[j]).c_str(), "wb")) { std::fwrite(src.data(), 1, src.size(), f); std::fclose(f); }
+                if (FILE* f = abre((vsdata + "/shaders/" + std::to_string(k) + "." + ext[j]), "wb")) { std::fwrite(src.data(), 1, src.size(), f); std::fclose(f); }
             }
     }
     Out o;
-    o.f = std::fopen((vsdata + "/game.vsd").c_str(), "wb");
+    o.f = abre((vsdata + "/game.vsd"), "wb");
     if (!o.f) { err = "no se puede crear " + vsdata + "/game.vsd"; return false; }
     o.raw("VSD1", 4); o.u32(1);
 
@@ -282,7 +285,7 @@ bool convertVsd(const std::string& dataWin, const std::string& outDir, std::stri
 
     if (g2) {
         for (size_t k = 0; k < sprtPtr.size(); k++) { o.str(sprNom[k]); o.i32(sprTp0[k]); o.b(false); o.b(false); }
-        Out go; go.f = std::fopen((vsdata + "/gms2.bin").c_str(), "wb");   // velocidad propia de cada sprite
+        Out go; go.f = abre((vsdata + "/gms2.bin"), "wb");   // velocidad propia de cada sprite
         if (go.f) { go.raw("GM2B", 4); go.u32(nBg); go.u32((uint32_t)sprVel.size()); for (float v : sprVel) go.f32(v);
             std::vector<uint32_t> gl; auto gi = dw.chunks.find("GLOB"); if (gi != dw.chunks.end()) { uint32_t k = 0; dw.readAt(gi->second.first, &k, 4); if (k < 1000) { gl.resize(k); if (k) dw.readAt(gi->second.first + 4, gl.data(), 4 * k); } }
             go.u32((uint32_t)gl.size()); for (uint32_t v : gl) go.u32(v);   // codigos globales
@@ -318,7 +321,7 @@ bool convertVsd(const std::string& dataWin, const std::string& outDir, std::stri
             if (!dw.readAt(ap[i], &len, 4) || len > 64u * 1024 * 1024) { std::fclose(o.f); err = "AUDO corrupto"; return false; }
             wav.resize(len);
             if (len && !dw.readAt(ap[i] + 4, wav.data(), len)) { std::fclose(o.f); err = "AUDO corrupto"; return false; }
-            FILE* wf = std::fopen((vsdata + "/snd/" + std::to_string(i) + ".wav").c_str(), "wb");
+            FILE* wf = abre((vsdata + "/snd/" + std::to_string(i) + ".wav"), "wb");
             if (!wf) { std::fclose(o.f); err = "no se puede crear snd/" + std::to_string(i) + ".wav"; return false; }
             bool wok = std::fwrite(wav.data(), 1, len, wf) == len; wok = std::fclose(wf) == 0 && wok;
             if (!wok) { std::fclose(o.f); err = "escritura incompleta de snd/" + std::to_string(i) + ".wav (tarjeta llena?)"; return false; }
@@ -524,7 +527,7 @@ bool convertVsd(const std::string& dataWin, const std::string& outDir, std::stri
         // Momodora (YYC): sin bloque CODE se conserva el numero original; el puente lo enlaza con gml_RoomCC_<sala>_<n>_Create
         auto codeOf = [&](int32_t cid) { if (codePtr.empty()) return cid; return cid >= 0 && (size_t)cid < codePtr.size() ? cid : -1; };
         Out to; std::vector<uint32_t> tilPos; uint32_t tilN = 0;   // tiles.bin: "TIL1", salas, (primero, cuantos) de cada sala, tiles
-        if (g2) { to.f = std::fopen((vsdata + "/tiles.bin").c_str(), "wb"); if (!to.f) { err = "no se puede crear tiles.bin"; std::fclose(o.f); return false; } to.raw("TIL1", 4); to.u32((uint32_t)rp.size()); for (size_t k = 0; k < rp.size() * 2; k++) to.u32(0); }
+        if (g2) { to.f = abre((vsdata + "/tiles.bin"), "wb"); if (!to.f) { err = "no se puede crear tiles.bin"; std::fclose(o.f); return false; } to.raw("TIL1", 4); to.u32((uint32_t)rp.size()); for (size_t k = 0; k < rp.size() * 2; k++) to.u32(0); }
         for (uint32_t p : rp) {
             o.str(S(room.u32(p))); o.str(S(room.u32(p + 4)));
             o.u32(room.u32(p + 8)); o.u32(room.u32(p + 12)); o.u32(room.u32(p + 16)); o.b(room.u32(p + 20) != 0);

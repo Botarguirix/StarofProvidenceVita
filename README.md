@@ -10,7 +10,7 @@
 
 Port nativo en estudio: un motor propio que lee **tu copia** de Star of Providence. No es un emulador.
 
-**Versión 1.0.1** · Title ID `STPR00001`. [Descargar el VPK y el conversor](https://github.com/Botarguirix/StarofProvidenceVita/releases).
+**Versión 1.1.0** · Title ID `STPR00001`. [Descargar el VPK](https://github.com/Botarguirix/StarofProvidenceVita/releases).
 
 ### 🤖 Proyecto 100 % "vibecoded"
 Todo (código, herramientas, pruebas y documentación) lo ha escrito una IA; la persona dirige, decide y presta su consola. Puede haber errores sin revisar a mano.
@@ -40,13 +40,15 @@ Get-FileHash "<ruta>\assets\game.unx" -Algorithm SHA256
 PS Vita con HENkaku/Enso, VitaShell y `libshacccg.suprx`. Relojes: medido a 444/222 MHz; subirlos es decisión tuya (más calor y desgaste).
 
 ### Instalación
-Del [release](https://github.com/Botarguirix/StarofProvidenceVita/releases) descarga `vsvita.vpk` y `conversor-windows.zip`.
+El conversor va dentro del VPK: no hace falta convertir nada en el PC.
 
-1. Descomprime el conversor en tu PC (Windows) y arrastra la carpeta del juego sobre `CONVERTIR.bat`.
-2. Copia la carpeta `para_la_vita/ux0/data/starofprovidence` a `ux0:data/` de la Vita.
-3. Instala `vsvita.vpk` con VitaShell.
+1. Instala `vsvita.vpk` (del [release](https://github.com/Botarguirix/StarofProvidenceVita/releases)) con VitaShell.
+2. Copia la carpeta `assets` **completa** de tu juego a `ux0:data/starofprovidence/` (debe quedar `ux0:data/starofprovidence/assets/game.unx`).
+3. Abre el juego. La primera vez prepara los datos y muestra el avance; no lo cierres. Si se corta, vuelve a abrirlo y empieza de nuevo.
 
-Detalles y logros opcionales en [docs/DATA.md](docs/DATA.md).
+Hacen falta unos 50 MB para `assets` y 40 MB libres más. No borres `assets` después: de ahí salen la música y las salas.
+
+Si ya tienes los datos de una versión anterior, instala el VPK encima y listo. Conversor de PC (opcional, con logros) en [docs/DATA.md](docs/DATA.md).
 
 ### Controles
 | Botón | Acción |
@@ -85,9 +87,9 @@ Star of Providence: Team D-13. Port: VitaSDK, vitaGL, vitaShaRK, libvorbis, zlib
 
 ## English
 
-A native port in progress: a custom runner that reads **your own copy** of Star of Providence (not an emulator). Version **1.0.1**.
+A native port in progress: a custom runner that reads **your own copy** of Star of Providence (not an emulator). Version **1.1.0**.
 
-**Install:** from [releases](https://github.com/Botarguirix/StarofProvidenceVita/releases) get `vsvita.vpk` and `conversor-windows.zip`; drag your game folder onto `CONVERTIR.bat`, copy `para_la_vita/ux0/data/starofprovidence` to `ux0:data/` on the Vita and install the VPK with VitaShell.
+**Install:** from [releases](https://github.com/Botarguirix/StarofProvidenceVita/releases) get `vsvita.vpk` and install it with VitaShell, then copy the **whole** `assets` folder of your game to `ux0:data/starofprovidence/` (so that `ux0:data/starofprovidence/assets/game.unx` exists) and start the game. The converter is built into the VPK: the first boot prepares the data on the console, no PC conversion needed. Keep `assets` afterwards (music and rooms are read from it). Upgrading: just install the VPK over the old one. The Windows converter is optional (it also adds the achievements list).
 
 Everything here was written by AI (Claude Opus 5.6 and Claude Sonnet 5.6, Anthropic, using Claude Code); a person directs and tests on real hardware.
 

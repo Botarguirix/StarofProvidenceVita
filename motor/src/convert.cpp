@@ -145,6 +145,7 @@ bool writeFileAtomic(const std::string& path, const std::vector<uint8_t>& a, con
     std::string tmp = path + ".tmp";
     FILE* f = std::fopen(tmp.c_str(), "wb");
     if (!f) { err = "no se puede escribir " + tmp; return false; }
+    std::setvbuf(f, nullptr, _IOFBF, 64 * 1024);
     bool ok = std::fwrite(a.data(), 1, a.size(), f) == a.size() && std::fwrite(b.data(), 1, b.size(), f) == b.size();
     ok = std::fclose(f) == 0 && ok;
     if (!ok) { err = "escritura incompleta en " + tmp + " (tarjeta llena?)"; std::remove(tmp.c_str()); return false; }
@@ -163,9 +164,86 @@ bool makeDir(const std::string& p) {
 }
 uint64_t fileSize(const std::string& p) { struct stat st; return stat(p.c_str(), &st) == 0 ? (uint64_t)st.st_size : 0; }
 
+// bloque DXT de 4x4 pixeles RGBA (DXT1 si la imagen es opaca, DXT5 si no)
+void encodeBlock(uint8_t* dst, const uint8_t px[16][4], bool opaque) {
+    int rgb[16][3], al[16]; uint32_t active = 0, any = 0;
+    for (int k = 0; k < 16; k++) {
+        al[k] = px[k][3];
+        for (int c = 0; c < 3; c++) rgb[k][c] = px[k][c];
+        if (al[k] > 0) active |= 1u << k;
+        any |= (uint32_t)al[k];
+    }
+    if (opaque) encodeColor(dst, rgb, 0xFFFF);
+    else if (!any) std::memset(dst, 0, 16);
+    else { encodeAlpha(dst, al); encodeColor(dst + 8, rgb, active); }
+}
+
+// PNG RGBA de 8 bits sin entrelazar (los de GameMaker), fila a fila. Con stb, uno de 4096x4096 pide ~128 MB y en la Vita no caben.
+struct PngFilas {
+    const uint8_t* d; size_t n, pos = 8; z_stream z{}; bool abierto = false; int w = 0, h = 0;
+    std::vector<uint8_t> prev, cur;
+    static uint32_t be(const uint8_t* p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
+    PngFilas(const uint8_t* data, size_t len) : d(data), n(len) {}
+    ~PngFilas() { if (abierto) inflateEnd(&z); }
+    static bool sirve(const uint8_t* p, size_t len) {
+        return len > 33 && !std::memcmp(p, "\x89PNG\r\n\x1a\n", 8) && !std::memcmp(p + 12, "IHDR", 4) && p[24] == 8 && p[25] == 6 && p[28] == 0 && be(p + 16) - 1 < 8192 && be(p + 20) - 1 < 8192;
+    }
+    bool empieza() {
+        w = (int)be(d + 16); h = (int)be(d + 20);
+        prev.assign((size_t)w * 4 + 1, 0); cur.assign((size_t)w * 4 + 1, 0);
+        return abierto = inflateInit(&z) == Z_OK;
+    }
+    const uint8_t* fila() {   // siguiente fila RGBA, o nullptr si el PNG esta mal
+        prev.swap(cur); z.next_out = cur.data(); z.avail_out = (uInt)cur.size();
+        while (z.avail_out) {
+            if (!z.avail_in) {   // siguiente trozo IDAT
+                for (;;) {
+                    if (pos + 12 > n) return nullptr;
+                    const uint32_t len = be(d + pos); const uint8_t* tipo = d + pos + 4;
+                    if (len > n - pos - 12 || !std::memcmp(tipo, "IEND", 4)) return nullptr;
+                    pos += 12 + (size_t)len;
+                    if (len && !std::memcmp(tipo, "IDAT", 4)) { z.next_in = (Bytef*)(tipo + 4); z.avail_in = len; break; }
+                }
+            }
+            const int e = inflate(&z, Z_NO_FLUSH);
+            if (e == Z_STREAM_END ? z.avail_out != 0 : e != Z_OK) return nullptr;
+        }
+        uint8_t* c = cur.data() + 1; const uint8_t* p = prev.data() + 1; const int m = w * 4, f = cur[0];
+        if (f > 4) return nullptr;
+        for (int i = 0; f && i < m; i++) {
+            const int a = i >= 4 ? c[i - 4] : 0, b = p[i], e = i >= 4 ? p[i - 4] : 0; int v = f == 1 ? a : f == 2 ? b : (a + b) >> 1;
+            if (f == 4) { const int q = a + b - e, pa = std::abs(q - a), pb = std::abs(q - b), pc = std::abs(q - e); v = pa <= pb && pa <= pc ? a : pb <= pc ? b : e; }
+            c[i] = (uint8_t)(c[i] + v);
+        }
+        return c;
+    }
+};
+bool pngToVdxFilas(const uint8_t* png, size_t len, const std::string& outPath, std::string& err) {
+    bool opaque; int w, h, rw, rh;
+    {   // primera pasada: hay algun pixel transparente? (se corta en el primero)
+        PngFilas l(png, len); if (!l.empieza()) { err = "PNG no valido"; return false; }
+        rw = l.w; rh = l.h; w = (rw + 3) & ~3; h = (rh + 3) & ~3; opaque = w == rw && h == rh;
+        for (int y = 0; opaque && y < rh; y++) { const uint8_t* f = l.fila(); if (!f) { err = "PNG no valido"; return false; } for (int x = 0; x < rw; x++) if (f[x * 4 + 3] != 255) { opaque = false; break; } }
+    }
+    const size_t bs = opaque ? 8 : 16, anc = (size_t)w * 4;
+    std::vector<uint8_t> blocks((size_t)(w / 4) * (h / 4) * bs), franja(anc * 4);
+    PngFilas l(png, len); if (!l.empieza()) { err = "PNG no valido"; return false; }
+    for (int by = 0; by < h / 4; by++) {
+        std::fill(franja.begin(), franja.end(), 0);   // el relleno es transparente
+        for (int k = 0; k < 4 && by * 4 + k < rh; k++) { const uint8_t* f = l.fila(); if (!f) { err = "PNG no valido"; return false; } std::memcpy(&franja[anc * k], f, (size_t)rw * 4); }
+        for (int bx = 0; bx < w / 4; bx++) {
+            uint8_t px[16][4]; for (int k = 0; k < 4; k++) std::memcpy(px[k * 4], &franja[anc * k + (size_t)bx * 16], 16);
+            encodeBlock(&blocks[((size_t)by * (w / 4) + bx) * bs], px, opaque);
+        }
+    }
+    uint32_t hdr[8] = {0, (uint32_t)w, (uint32_t)h, (uint32_t)rw, (uint32_t)rh, opaque ? GL_DXT1_RGB : GL_DXT5, 0, 0};
+    return writeVdx4(outPath, hdr, blocks, err);
+}
+
 } // namespace
 
 bool pngToVdx(const unsigned char* png, size_t pngLen, const std::string& outPath, bool pot, std::string& err) {
+    if (!pot && PngFilas::sirve(png, pngLen)) return pngToVdxFilas(png, pngLen, outPath, err);
     int rw, rh, comp;
     unsigned char* px = stbi_load_from_memory(png, (int)pngLen, &rw, &rh, &comp, 4);
     if (!px) { err = "PNG no valido"; return false; }
@@ -181,17 +259,9 @@ bool pngToVdx(const unsigned char* png, size_t pngLen, const std::string& outPat
     for (int by = 0; by < h / 4; by++) {
         for (int bx = 0; bx < w / 4; bx++) {
             uint8_t* dst = &blocks[((size_t)by * (w / 4) + bx) * bs];
-            int rgb[16][3], al[16]; uint32_t active = 0, any = 0;
-            for (int k = 0; k < 16; k++) {
-                int x = bx * 4 + (k & 3), y = by * 4 + (k >> 2);
-                al[k] = at(x, y, 3);
-                for (int c = 0; c < 3; c++) rgb[k][c] = at(x, y, c);
-                if (al[k] > 0) active |= 1u << k;
-                any |= (uint32_t)al[k];
-            }
-            if (opaque) encodeColor(dst, rgb, 0xFFFF);
-            else if (!any) std::memset(dst, 0, 16);
-            else { encodeAlpha(dst, al); encodeColor(dst + 8, rgb, active); }
+            uint8_t q[16][4];
+            for (int k = 0; k < 16; k++) for (int c = 0; c < 4; c++) q[k][c] = (uint8_t)at(bx * 4 + (k & 3), by * 4 + (k >> 2), c);
+            encodeBlock(dst, q, opaque);
         }
     }
     stbi_image_free(px);
@@ -288,7 +358,7 @@ bool convertGame(const std::string& dataWin, const std::string& srcGameDir, cons
     // marca de conversion en curso: si el programa se cierra a mitad, el siguiente arranque la reanuda
     if (FILE* m = std::fopen((vsdata + "/convirtiendo").c_str(), "wb")) { std::fputs("1", m); std::fclose(m); }
 
-    prog("Leyendo data.win (codigo, sprites, rooms...)", 0.0f);
+    prog("Leyendo los datos originales", 0.0f);
     if (!convertVsd(dataWin, vsdata, err)) return false;
     prog("Datos del juego listos", 0.03f);
 

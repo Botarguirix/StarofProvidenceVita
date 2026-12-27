@@ -122,3 +122,10 @@ Palanca izquierda mover · palanca derecha apuntar y disparar · L esquivar · R
 - 🖥️ El mapa de controles decía que el panel trasero se activa en MODS; esa opción ya no existe.
 - 🖥️ VPK público en Vita3K: arranca con los datos del conversor, pasa la carga y llega a la intro. Sin capturas (la ventana sale en blanco).
 - ⬜ Sin probar en la Vita: por eso se publica como preliminar y la 1.0.0 sigue siendo la recomendada.
+
+## Versión 1.1.0 (27-12-2026, pedida por el usuario): el conversor va dentro del VPK
+- 🖥️ Como Shotgun King: se copia la carpeta `assets` original a `ux0:data/starofprovidence/` y el primer arranque la convierte (`runConversion`, `main_vita.cpp`), con versión, espacio y avance en la pantalla de carga.
+- 🖥️ Las texturas se decodifican por franjas (`PngFilas`, `convert.cpp`): con stb, la de 4096×4096 pedía ~128 MB y fallaba con el heap de 130 MB.
+- 🖥️ Vita3K, mismo VPK: conversión desde cero, reanudada tras un corte real y con una textura corrupta: datos idénticos byte a byte a los del PC, y llega a la intro. Con otra versión de `game.unx` o sin datos, se para sin convertir. Con datos de la 1.0.x, no reconvierte.
+- ⬜ Sin probar en la Vita: cuánto tarda la conversión y la pantalla.
+- ⬜ La lista de logros sigue necesitando el conversor de PC (sale de la página de Steam).

@@ -33,7 +33,7 @@ def f(t, b=False): return ImageFont.truetype('C:/Windows/Fonts/' + ('segoeuib.tt
 def sim(t): return ImageFont.truetype('C:/Windows/Fonts/seguisym.ttf', t * s)
 TIT, GRIS, LIN = (20, 35, 68), (84, 100, 134), (112, 137, 180)
 d.text((64 * s, 36 * s), 'Star of Providence · PS Vita', font=f(46, True), fill=TIT)
-d.text((1856 * s, 52 * s), 'v1.0.1', font=f(30), fill=TIT, anchor='ra')
+d.text((1856 * s, 52 * s), 'v1.1.0', font=f(30), fill=TIT, anchor='ra')
 def linea(*pts):
     d.line([(x * s, y * s) for x, y in pts], fill=LIN, width=4 * s, joint='curve'); x, y = pts[-1]
     d.ellipse(((x - 6) * s, (y - 6) * s, (x + 6) * s, (y + 6) * s), fill=(235, 242, 255), outline=LIN, width=3 * s)

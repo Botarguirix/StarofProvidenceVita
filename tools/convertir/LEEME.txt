@@ -8,6 +8,9 @@ Conseguir la version correcta:
  2. La version de Linux: en Propiedades > Compatibilidad, fuerza "Steam Linux Runtime" (o usa tu copia de Linux / Steam Deck).
  3. Debe existir assets/game.unx (11 078 912 bytes).
 
+OPCIONAL: desde la version 1.1.0 el VPK convierte los datos solo. Basta con copiar la carpeta assets completa
+a ux0:data/starofprovidence/. Este conversor sirve para hacerlo en el PC y para tener la lista de logros.
+
 Convertir:
  1. Descomprime este zip en una carpeta.
  2. Arrastra la carpeta del juego sobre CONVERTIR.bat.

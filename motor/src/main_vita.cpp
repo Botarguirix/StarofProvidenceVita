@@ -27,6 +27,8 @@
 #include "carga.h"
 #include "sysmutex.h"
 #include <pthread.h>
+#include <psp2/appmgr.h>
+#include <zlib.h>
 #include "convert.h"
 #include "runtime.h"
 namespace vs { void botPaso(Game& g); }   // bot_pc.cpp
@@ -103,7 +105,7 @@ static int audioThread(SceSize, void*) {
 
 // Pantalla de carga (VitaComun 26): imagen del VPK personal (app0:carga.png; sin ella, un degradado), paso, barra y la version del juego.
 // Se dibuja con GL directo porque gfx aun no esta iniciado; deja el estado como lo espera gfx.
-static std::string gVersionJuego;
+static std::string gVersionJuego, gCargaTitulo = "Cargando", gCargaAviso;
 static void pantallaCarga(const char* paso, float fraccion) {
     static GLuint tex = 0; static std::vector<uint8_t> rgba;
     if (!paso) { carga::cerrar(); std::vector<uint8_t>().swap(rgba); if (tex) glDeleteTextures(1, &tex); tex = 0; return; }
@@ -113,7 +115,7 @@ static void pantallaCarga(const char* paso, float fraccion) {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, carga::W, carga::H, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
     }
-    carga::Estado e; e.titulo = "Cargando"; e.paso = paso; e.fraccion = fraccion; e.version = gVersionJuego;
+    carga::Estado e; e.titulo = gCargaTitulo; e.aviso = gCargaAviso; e.paso = paso; e.fraccion = fraccion; e.version = gVersionJuego;
     carga::pinta(e, rgba); if (rgba.empty()) return;
     glBindTexture(GL_TEXTURE_2D, tex); glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, carga::W, carga::H, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
     static const float v[8] = {-1, 1, 1, 1, -1, -1, 1, -1}, t[8] = {0, 0, 1, 0, 0, 1, 1, 1};
@@ -147,7 +149,7 @@ static void showError(const std::string& msg) {
 }
 
 // Primer arranque: convierte los archivos originales de Steam (data.win, imagenes) a los datos del runner.
-// Corre en un hilo; el principal mantiene viva la barra de progreso nativa del sistema.
+// Corre en un hilo; el principal mantiene viva la pantalla de carga.
 struct ConvJob {
     vs::SysMutex mx; std::string what = "Iniciando..."; float frac = 0; bool done = false, ok = false;
     std::string err;
@@ -162,52 +164,56 @@ static void* convThread(void* p) {
     return nullptr;
 }
 
-// trabajo largo en un hilo con la barra de progreso nativa del sistema (conversion, recompresion de texturas)
-static bool runJob(const char* kTitle, std::function<bool(const vs::ConvertProgress&, std::string&)> work, std::string& err) {
+// trabajo largo en un hilo; el principal mantiene viva la pantalla de carga y evita que la consola se duerma
+static bool runJob(std::function<bool(const vs::ConvertProgress&, std::string&)> work, std::string& err) {
     static ConvJob job;
     { vs::SysLock lk(job.mx); job.what = "Iniciando..."; job.frac = 0; job.done = job.ok = false; job.err.clear(); }
     job.work = std::move(work);
-    SceMsgDialogProgressBarParam pb{};
-    pb.barType = SCE_MSG_DIALOG_PROGRESSBAR_TYPE_PERCENTAGE;
-    pb.msg = (const SceChar8*)kTitle;
-    SceMsgDialogParam param; sceMsgDialogParamInit(&param);
-    param.mode = SCE_MSG_DIALOG_MODE_PROGRESS_BAR; param.progBarParam = &pb;
-    bool dlg = sceMsgDialogInit(&param) >= 0;
-
     pthread_attr_t at; pthread_attr_init(&at); pthread_attr_setstacksize(&at, 1024 * 1024);
     pthread_t th;
-    if (pthread_create(&th, &at, convThread, &job) != 0) { if (dlg) sceMsgDialogTerm(); err = "no se pudo crear el hilo de conversion"; return false; }
+    if (pthread_create(&th, &at, convThread, &job) != 0) { err = "no se pudo crear el hilo de conversion"; return false; }
     std::string lastWhat; int lastPct = -1;
     for (;;) {
         std::string what; float frac; bool done;
         { vs::SysLock lk(job.mx); what = job.what; frac = job.frac; done = job.done; }
         if (done) break;
-        int pct = (int)(frac * 100.f);
-        if (dlg) {
-            if (pct != lastPct) { sceMsgDialogProgressBarSetValue(SCE_MSG_DIALOG_PROGRESSBAR_TARGET_BAR_DEFAULT, pct); lastPct = pct; }
-            if (what != lastWhat) {
-                std::string m = std::string(kTitle) + "\n\n" + what;
-                sceMsgDialogProgressBarSetMsg(SCE_MSG_DIALOG_PROGRESSBAR_TARGET_BAR_DEFAULT, (const SceChar8*)m.c_str());
-                lastWhat = what;
-            }
-        }
+        const int pct = (int)(frac * 100.f);
+        if (pct != lastPct || what != lastWhat) { pantallaCarga(what.c_str(), frac); lastPct = pct; lastWhat = what; }
         sceKernelPowerTick(SCE_KERNEL_POWER_TICK_DISABLE_AUTO_SUSPEND);
         sceKernelPowerTick(SCE_KERNEL_POWER_TICK_DISABLE_OLED_OFF);
-        glClearColor(0.05f, 0.05f, 0.1f, 1); glClear(GL_COLOR_BUFFER_BIT); vglSwapBuffers(GL_TRUE);
+        sceKernelDelayThread(30 * 1000);
     }
     pthread_join(th, nullptr);
-    if (dlg) {
-        sceMsgDialogClose();
-        while (sceMsgDialogGetStatus() == SCE_COMMON_DIALOG_STATUS_RUNNING) { glClear(GL_COLOR_BUFFER_BIT); vglSwapBuffers(GL_TRUE); }
-        sceMsgDialogTerm();
-    }
     err = job.err;
     return job.ok;
 }
 
+// ---- datos originales de Steam: se copia la carpeta assets del juego a ux0:data/starofprovidence/ y la consola los convierte
+static bool hay(const std::string& p) { SceIoStat s; return sceIoGetstat(p.c_str(), &s) >= 0; }
+// carpeta con la musica y las salas originales: game/ (tambien la que deja CONVERTIR.bat) o assets/ tal cual viene del juego
+static std::string carpetaJuego(const std::string& root) {
+    return !hay(root + "/game/game.unx") && !hay(root + "/game/rooms") && hay(root + "/assets") ? root + "/assets" : root + "/game";
+}
+static bool compruebaOriginal(const std::string& unx, const vs::ConvertProgress& prog, std::string& err) {   // unica version admitida: legacyrotp de Linux (build 12043418)
+    FILE* f = std::fopen(unx.c_str(), "rb"); if (!f) { err = "no se puede leer " + unx; return false; }
+    std::setvbuf(f, nullptr, _IONBF, 0);
+    std::vector<uint8_t> b(256 * 1024); uLong c = crc32(0, nullptr, 0); size_t n, t = 0;
+    while ((n = std::fread(b.data(), 1, b.size(), f)) > 0) { c = crc32(c, b.data(), (uInt)n); t += n; prog("Comprobando la versi\xC3\xB3n del juego", 0); }
+    std::fclose(f);
+    if (t == 11078912 && c == 0x1fb99c51) return true;
+    err = "game.unx no es de la version admitida.\nHace falta la rama legacyrotp de Steam,\nversion de Linux (11 078 912 bytes)."; return false;
+}
 static bool runConversion(const std::string& root, const std::string& gameDir, std::string& err) {
-    return runJob("Preparando los datos del juego a partir de tus archivos de Steam.\nSolo se hace la primera vez; puede tardar unos minutos.\nNo cierres la aplicacion.",
-                  [root, gameDir](const vs::ConvertProgress& p, std::string& e) { return vs::convertGame(gameDir + "/data.win", gameDir, root, p, e); }, err);
+    if (!hay(gameDir + "/rooms/miniboss5.roo") || !hay(gameDir + "/mus_boss.ogg")) { err = "Faltan archivos en " + gameDir + ":\ncopia la carpeta assets completa (musica .ogg y carpeta rooms)."; return false; }
+    uint64_t total = 0, libre = 0;
+    if (sceAppMgrGetDevInfo("ux0:", &total, &libre) >= 0 && libre < 40ull * 1024 * 1024) { err = "Hacen falta 40 MB libres en ux0:."; return false; }
+    // cortada a la mitad: una textura a medio escribir se daria por buena
+    if (hay(root + "/vsdata/convirtiendo")) for (int i = 0; i < 64; i++) sceIoRemove((root + "/vsdata/tex/" + std::to_string(i) + ".vdx").c_str());
+    gCargaTitulo = "Preparando el juego"; gCargaAviso = "Solo la primera vez. No cierres la aplicaci\xC3\xB3n.";
+    const bool ok = runJob([root, gameDir](const vs::ConvertProgress& p, std::string& e) {
+        return compruebaOriginal(gameDir + "/game.unx", p, e) && vs::convertGame(gameDir + "/game.unx", gameDir, root, p, e); }, err);
+    gCargaTitulo = "Cargando"; gCargaAviso.clear();
+    return ok;
 }
 
 namespace vs { extern bool gProfPhaseOnly; extern bool gProfLight; }
@@ -442,11 +448,11 @@ int main(int, char**) {
 #endif
  gfx::gSinRueda = vs::testFileExists(saveDir, "sinrueda"); gfx::gShaderCacheDir = root + "/shcache"; sceIoMkdir(gfx::gShaderCacheDir.c_str(), 0777);
     respaldarPartidas(saveDir);
-    // VPK publico (sin datos del juego): los datos que cada persona convierte en su PC desde su copia original van en
-    // ux0:data/starofprovidence/vsdata y ux0:data/starofprovidence/game. Si el VPK los lleva dentro (VPK personal), se usan esos; save/datos_ux0 fuerza los de ux0.
+    // VPK publico (sin datos del juego): cada persona copia la carpeta assets de su juego a ux0:data/starofprovidence/ y aqui se
+    // convierte a vsdata/ la primera vez (o trae vsdata/ y game/ ya hechos con CONVERTIR.bat). Si el VPK los lleva dentro (VPK personal), se usan esos; save/datos_ux0 fuerza los de ux0.
     {
         FILE* f = std::fopen((dataDir + "/game.vsd").c_str(), "rb"); const bool dentro = f != nullptr; if (f) std::fclose(f);
-        if (!dentro || vs::testFileExists(saveDir, "datos_ux0")) { dataDir = root + "/vsdata"; gameDir = root + "/game"; vs::logf("[arranque] datos del juego en %s%c", dataDir.c_str(), 10); }
+        if (!dentro || vs::testFileExists(saveDir, "datos_ux0")) { dataDir = root + "/vsdata"; gameDir = carpetaJuego(root); vs::logf("[arranque] datos del juego en %s%c", dataDir.c_str(), 10); }
     }
 
     if (vs::testFileExists(saveDir, "oga_prueba")) audio::probarOga(root + "/pruebas/oga");   // diagnostico: decodificar efectos .oga en la consola
@@ -458,11 +464,16 @@ int main(int, char**) {
         GameData& tmp = game.d;
         gfx::gRelojMs = []() { return sceKernelGetProcessTimeWide() / 1000.0; };
         vs::gVsdClock = []() { return sceKernelGetProcessTimeWide() / 1000.0; };
+        if (dataDir == root + "/vsdata" && hay(gameDir + "/game.unx") && (!hay(dataDir + "/game.vsd") || hay(dataDir + "/convirtiendo"))) {
+            bootMark("convirtiendo");
+            if (!runConversion(root, gameDir, err)) { showError("No se pudieron preparar los datos del juego.\n\n" + err); sceKernelExitProcess(0); return 0; }
+            bootMark("convertido");
+        }
         bootMark("leyendo game.vsd");
         gVersionJuego = versionJuego(dataDir + "/game.vsd");
         pantallaCarga("Leyendo los datos del juego", 0.05f);
         if (!tmp.load(dataDir + "/game.vsd", err)) {
-            showError("No se encuentran los datos del juego.\n\nConviertelos en tu PC con tu copia original\n(CONVERTIR.bat) y copia las carpetas\nvsdata y game a ux0:data/starofprovidence/\n\n(" + err + ")");
+            showError("No se encuentran los datos del juego.\n\nCopia la carpeta assets de tu juego de Steam\n(rama legacyrotp, version de Linux) a\nux0:data/starofprovidence/ y vuelve a abrir.\n\n(" + err + ")");
             sceKernelExitProcess(0); return 0;
         }
         pantallaCarga("Preparando las texturas", 0.55f);

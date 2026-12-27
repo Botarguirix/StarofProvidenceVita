@@ -1,30 +1,32 @@
-Mejoras sobre la 1.0.0 del port nativo de **Star of Providence** a PS Vita: un motor propio que lee **tu copia** del juego. No es un emulador.
+**El conversor ya va dentro del VPK.** Copias la carpeta `assets` de tu juego a la Vita y el primer arranque prepara los datos: no hace falta convertir nada en el PC.
 
 > **Versión preliminar: todavía no se ha probado en una PS Vita real.** Solo en PC y en el emulador Vita3K. Si prefieres lo ya probado en consola, usa la [v1.0.0](https://github.com/Botarguirix/StarofProvidenceVita/releases/tag/v1.0.0).
+
+Port nativo de **Star of Providence** a PS Vita: un motor propio que lee **tu copia** del juego. No es un emulador.
 
 **Proyecto 100 % "vibecoded"**: escrito por IA (Claude Opus 5.6 y Claude Sonnet 5.6, Anthropic, con Claude Code); una persona dirige y prueba en consola.
 
 **Aviso legal:** hace falta tu copia legal (Steam, App ID 603960, rama `legacyrotp`, build 12043418, datos de Linux). El release no incluye nada del juego. No compartas los archivos convertidos. Proyecto de fans, sin relación con los autores, Valve ni Sony.
 
+## Instalación
+1. Instala `vsvita.vpk` con VitaShell (hace falta `libshacccg.suprx`).
+2. Copia la carpeta `assets` **completa** del juego a `ux0:data/starofprovidence/`. Debe quedar `ux0:data/starofprovidence/assets/game.unx`.
+3. Abre el juego y espera a que termine de preparar los datos (solo la primera vez).
+
+Hacen falta unos 50 MB para `assets` y 40 MB libres más. No borres `assets` después: de ahí salen la música y las salas.
+
+**Si ya tienes una versión anterior:** instala el VPK encima. Tus datos y partidas siguen valiendo.
+
+`conversor-windows.zip` es **opcional**: hace la conversión en el PC y añade la lista de logros.
+
 ## Novedades
-- Pantalla de carga con el paso, una barra de avance y la versión del juego detectada.
-- El enemigo Microcore ya tiene su contorno verde.
-- El VPK ya no lee `save/bot.txt`, un archivo de pruebas que hacía jugar solo al juego.
-- Corregido el mapa de controles (hablaba de una opción de panel trasero que ya no existe).
+- Conversor incluido en el VPK, con comprobación de la versión y del espacio libre, barra de avance y recuperación si se corta.
+- Incluye lo de la 1.0.1: pantalla de carga, contorno verde de Microcore y el VPK ya no lee `save/bot.txt`.
 
 ## Estado comprobado
-- PC: el contorno de Microcore se ve en pantalla.
-- Vita3K, con este mismo VPK: arranca con los datos convertidos, pasa la carga y llega a la intro.
-- PS Vita real: **sin probar**. Tampoco una partida completa con este VPK.
+- Vita3K, con este mismo VPK: conversión desde cero y tras un corte, con datos idénticos a los del conversor de PC, hasta la intro.
+- PS Vita real: **sin probar**, incluido cuánto tarda la conversión. Tampoco una partida completa con este VPK.
 
 ## Problemas conocidos
 - Generar un piso nuevo puede dejar la pantalla parada unos segundos (2,6-4,6 s medidos en una versión anterior).
 - Algunos efectos, como los láseres, pueden ralentizar el juego.
-
-## Instalación
-**Si ya tienes la 1.0.0:** instala `vsvita.vpk` encima. Los datos y el conversor no cambian.
-
-**Desde cero:**
-1. Descomprime `conversor-windows.zip` y arrastra la carpeta del juego sobre `CONVERTIR.bat`.
-2. Copia `para_la_vita/ux0/data/starofprovidence` a `ux0:data/` de la Vita.
-3. Instala `vsvita.vpk` con VitaShell (hace falta `libshacccg.suprx`).
