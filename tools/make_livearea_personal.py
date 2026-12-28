@@ -1,15 +1,15 @@
 """LiveArea, burbuja y pantalla de carga con arte del juego para el VPK PERSONAL (motor/vita/sce_sys_personal, fuera de git).
-Uso: python tools/make_livearea_personal.py LOGO.png CARGA.png FONDO.png ICONO.png ARRANQUE.png
+Uso: python tools/make_livearea_personal.py LOGO.png CARGA.png FONDO.png ICONO.png ARRANQUE.png [CARPETA_DE_SALIDA]
 LOGO = logo con transparencia (boton Iniciar), CARGA = pantalla de carga 960x544, FONDO = fondo de la LiveArea,
 ICONO = burbuja, ARRANQUE = imagen al lanzar el juego (pic0)."""
 import sys
 from pathlib import Path
 from PIL import Image, ImageOps
 
-if len(sys.argv) != 6:
+if len(sys.argv) not in (6, 7):
     sys.exit(__doc__)
 logo, carga, fondo, icono, arranque = (Image.open(p) for p in sys.argv[1:6])
-O = Path(__file__).resolve().parents[1] / 'motor/vita/sce_sys_personal'
+O = Path(sys.argv[6]) if len(sys.argv) == 7 else Path(__file__).resolve().parents[1] / 'motor/vita/sce_sys_personal'
 L = Image.Resampling.LANCZOS
 
 

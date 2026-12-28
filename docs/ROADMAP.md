@@ -139,3 +139,9 @@ Palanca izquierda mover · palanca derecha apuntar y disparar · L esquivar · R
 - 🖥️ Quitando el arreglo de las balas, estados idénticos al motor de la 1.1.0 (5 partidas de 5000 frames).
 - 🎮 Vita (PCH-1101, este VPK, 28-12): 2,5 min en pausa con unas 79 instancias y a 60 fps; menú, MODS, Opciones y dos salas del piso 1, unos 6 min, sin cierres. En combate, a 60 salvo tirones sueltos (hasta 37 ms).
 - ⬜ Partida completa, jefes, diálogos con fuentes alternativas y vertical en la Vita.
+
+## Herramienta del VPK personal (28-12-2026, norma común de los ports)
+- 🖥️ `python tools/vpk_personal.py "<carpeta del juego>"`: comprueba el SHA-256, convierte, compila y mete los datos en `build/personal/` (fuera de git). Antes solo servía en el PC del autor. Al acabar dice si entraron los atajos, las imágenes propias y los logros.
+- 🖥️ Ejecutada entera en un clon limpio (sin atajos ni imágenes) y en la carpeta del autor (con ellos y con `--logros`). Los datos comunes con el VPK personal anterior (`sop-p19`) son idénticos. Con otra versión del juego o sin `game.unx`, se para.
+- 🖥️ `vpk-personal-windows.zip` para el release (`VPK_PERSONAL.bat`): parte del VPK público, sin compilar. Probado descomprimido en una carpeta con espacios y sin VitaSDK: el VPK es el público más los datos (`eboot.bin` idéntico); con una carpeta `imagenes`, cambian solo las de la LiveArea y la de carga.
+- ⬜ Ninguno de estos VPK se ha probado en una Vita. Sin probar: Linux y un PC sin Python o sin Pillow.

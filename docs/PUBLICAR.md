@@ -19,6 +19,8 @@ Hacen falta unos 50 MB para `assets` y 40 MB libres más. No borres `assets` des
 
 `conversor-windows.zip` es **opcional**: hace la conversión en el PC y añade la lista de logros.
 
+`vpk-personal-windows.zip` es **opcional**: hace tu **VPK personal**, con los datos de tu copia ya dentro, para no copiar nada más a la consola. Descomprímelo y arrastra la carpeta del juego sobre `VPK_PERSONAL.bat` (Windows y Python 3; no hay que compilar). Admite tus imágenes para la LiveArea y al acabar dice qué lleva. **Ese VPK contiene el juego: no lo compartas.** Probado en PC, no en una consola.
+
 ## Novedades de la 1.1.1
 - **Las balas que salían de la pantalla no se borraban** y se iban acumulando: una pausa larga acababa a 30 fps. Ahora se borran, como en el juego original. Estaba en todas las versiones anteriores.
 - **Las fuentes alternativas ya se leen**: se escalan al tamaño de la original.

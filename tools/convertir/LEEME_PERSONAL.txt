@@ -1,0 +1,26 @@
+Star of Providence PS Vita - haz tu VPK personal (Windows 64 bits)
+
+Mete los datos de TU copia del juego dentro del VPK publico del port. No hace falta VitaSDK ni compilar.
+El VPK que sale contiene el juego: NO LO COMPARTAS. Aqui no va nada del juego ni se descarga.
+
+Hace falta:
+ - Tu copia de Steam (app 603960), rama "legacyrotp" (build 12043418), version de LINUX: assets/game.unx (11 078 912 bytes).
+   Steam > Propiedades > Betas > "legacyrotp"; y en Compatibilidad, "Steam Linux Runtime".
+ - Python 3.8 o posterior (python.org, marcando "Add to PATH").
+ - Opcional, para los logros y tus imagenes: python -m pip install pillow
+
+Pasos:
+ 1. Descomprime este zip en una carpeta.
+ 2. Arrastra la carpeta del juego sobre VPK_PERSONAL.bat.
+ 3. Instala StarOfProvidence-personal.vpk con VitaShell. No hay que copiar nada mas a la consola.
+
+Tus imagenes (opcional): crea una carpeta "imagenes" junto al .bat con estos cinco PNG. Se ajustan solas de tamano.
+ logo.png      boton Iniciar (con fondo transparente)
+ carga.png     pantalla de carga (960x544)
+ fondo.png     fondo de la LiveArea (840x500)
+ icono.png     burbuja (128x128)
+ arranque.png  imagen al lanzar el juego (960x544)
+
+Al acabar dice que lleva el VPK. Los atajos de velocidad del autor no se reparten: el motor es el mismo del VPK publico.
+
+Licencias: port MIT; zlib (licencia zlib) y stb (dominio publico); fuentes SIL OFL 1.1, con sus avisos dentro del VPK.

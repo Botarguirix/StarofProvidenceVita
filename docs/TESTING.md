@@ -6,7 +6,7 @@
 - **GML**: `tools/gml.py usos|re|ver` (solo local).
 - **Vita3K**: `build/vita3k/emu/Vita3K.exe --frontend sdl build/vita/vsvita.vpk`; ventana con `tools/captura.ps1 -Id PID -Out x.png`. Cerrar solo el PID propio.
 - **Vita**: datos en `ux0:data/starofprovidence/{vsdata,game}`. `save/bot.txt` con `VS_BOT 600` juega solo; quitarlo para jugar. Registro en `save/vsrunner.log`.
-- **VPK personal** (datos dentro, NO compartir): `python tools/vpk_personal.py build/personal/NOMBRE.vpk`.
+- **VPK personal** (datos dentro, NO compartir): `python tools/vpk_personal.py "<carpeta del juego>"` (ver [DATA.md](DATA.md)).
 - **Sombreadores sueltos**: `ux0:data/starofprovidence/shaders/N.esf` sustituye al del VPK sin reinstalar.
 - **Marcas en `save/`**: `profdibujo` (reparto del dibujo), `nodrawskip` (sin saltar cuadros). Quitarlas al acabar.
 

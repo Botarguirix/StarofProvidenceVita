@@ -25,4 +25,20 @@ Copia esa carpeta a `ux0:data/` de la Vita. No descarga el juego ni envía nada.
 **Logros (opcional):** con Python 3 y Pillow (`python -m pip install pillow`) baja los nombres e iconos de la página pública de
 logros de Steam a `vsdata/logros/`. Sin eso el juego funciona, pero sin lista de logros.
 
+## VPK personal (opcional): los datos dentro del VPK
+
+**Sin compilar (Windows y Python 3):** `vpk-personal-windows.zip` del release. Arrastra la carpeta del juego sobre `VPK_PERSONAL.bat`: comprueba
+la versión, convierte los datos y los mete en el VPK público. Con Pillow añade los logros y, si hay una carpeta `imagenes`, tus imágenes.
+
+**Desde el código:** con VitaSDK (y vitaGL), CMake, Ninja y un compilador de C++ con zlib en el PC:
+
+```bash
+python tools/vpk_personal.py "<carpeta del juego>"
+```
+
+Comprueba el SHA-256 de `game.unx`, convierte los datos, compila y deja `build/personal/StarOfProvidence-personal.vpk`, que no necesita
+copiar nada más a la consola. `--arte` pone tus imágenes en la LiveArea y `--logros` añade la lista de logros. Al acabar dice qué lleva.
+**Ese VPK contiene el juego: no se comparte.** Los atajos de velocidad del autor reescriben código del juego y no están en el
+repositorio; sin ellos el motor va como el público.
+
 El código está en `motor/src/convert*.cpp` y `motor/tools/vsconv.cpp`; el `.bat` en `tools/convertir/`.

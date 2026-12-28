@@ -50,6 +50,19 @@ Hacen falta unos 50 MB para `assets` y 40 MB libres más. No borres `assets` des
 
 Si ya tienes los datos de una versión anterior, instala el VPK encima y listo. Conversor de PC (opcional, con logros) en [docs/DATA.md](docs/DATA.md).
 
+### Dos formas de tenerlo
+| | VPK público | VPK personal |
+|---|---|---|
+| De dónde sale | `vsvita.vpk` del release | Lo haces tú con `vpk-personal-windows.zip` del release |
+| Lleva | Motor, fuentes libres y arte propio; nada del juego | Lo mismo, más los datos de tu copia y, si quieres, logros y tus imágenes |
+| En la consola | Copias `assets` y el primer arranque la prepara | Solo se instala |
+| Compartir | Sí | **No: contiene el juego** |
+
+**Hacer el tuyo:** descomprime el zip y arrastra la carpeta del juego sobre `VPK_PERSONAL.bat` (Windows y Python 3; sin compilar). Detalles en [docs/DATA.md](docs/DATA.md).
+
+### Comprobado en la Vita (1.1.1, PCH-1101, VPK público)
+Intro, menú, MODS, Opciones y dos salas del piso 1, unos seis minutos sin cierres. Sin probar: partida completa, jefes, otros pisos y modo vertical con esta versión. El VPK personal de la herramienta no se ha probado en una consola.
+
 ### Controles
 | Botón | Acción |
 |---|---|
@@ -79,6 +92,8 @@ cmake -S motor -B build/vita -G Ninja -DCMAKE_TOOLCHAIN_FILE=$VITASDK/share/vita
 cmake --build build/vita
 ```
 
+VPK personal desde el código (no se comparte): `python tools/vpk_personal.py "<carpeta del juego>"`. Detalles en [docs/DATA.md](docs/DATA.md).
+
 ### Créditos
 Star of Providence: Team D-13. Port: VitaSDK, vitaGL, vitaShaRK, libvorbis, zlib, stb. Fuentes del menú MODS con licencia SIL OFL 1.1 (`motor/vita/fuentes/`).
 
@@ -90,6 +105,8 @@ Star of Providence: Team D-13. Port: VitaSDK, vitaGL, vitaShaRK, libvorbis, zlib
 A native port in progress: a custom runner that reads **your own copy** of Star of Providence (not an emulator). Version **1.1.1**.
 
 **Install:** from [releases](https://github.com/Botarguirix/StarofProvidenceVita/releases) get `vsvita.vpk` and install it with VitaShell, then copy the **whole** `assets` folder of your game to `ux0:data/starofprovidence/` (so that `ux0:data/starofprovidence/assets/game.unx` exists) and start the game. The converter is built into the VPK: the first boot prepares the data on the console, no PC conversion needed. Keep `assets` afterwards (music and rooms are read from it). Upgrading: just install the VPK over the old one. The Windows converter is optional (it also adds the achievements list).
+
+**Personal VPK (optional):** `vpk-personal-windows.zip` puts the data from your own copy inside the public VPK, so nothing else has to be copied to the console. Unzip it and drop the game folder onto `VPK_PERSONAL.bat` (Windows and Python 3, no compiling). The result contains the game: **do not share it**. It has not been tested on a console yet.
 
 Everything here was written by AI (Claude Opus 5.6 and Claude Sonnet 5.6, Anthropic, using Claude Code); a person directs and tests on real hardware.
 
