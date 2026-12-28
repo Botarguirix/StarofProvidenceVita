@@ -39,6 +39,8 @@ struct Frame {
     }
 };
 
+bool esWithMascara(const Game& g, const Code& c, int pc); void withMascara(Game& g, const std::vector<Instance*>& l);   // runtime.cpp
+size_t withSalta(Game& g, const Code& c, int pc, Instance* otro, const std::vector<Instance*>& l, size_t k);   // runtime.cpp
 struct WithFrame { std::vector<Instance*> list; size_t idx; Ctx saved; };
 
 // Pila de la VM: array propio (sin las comprobaciones de std::vector en cada push/pop, que es >60% de las instrucciones)
@@ -554,10 +556,12 @@ Value Game::call(int codeId, Ctx ctx, Value* args, int argc) {
             Value t = pop();
             WithFrame w; w.saved = ctx; w.idx = 0;
             collectTargets(t.num(), ctx, w.list);
+            if (w.list.size() > 8 && esWithMascara(*this, code, pc)) { withMascara(*this, w.list); w.list.clear(); }   // hecho: como si no hubiera nadie
+            if (!w.list.empty() && (w.idx = withSalta(*this, code, pc, ctx.self, w.list, 0)) >= w.list.size()) w.list.clear();
             // sin nadie: tambien se apila, porque el salto va al POPENV y si no cerraria el with de fuera
             const bool nadie = w.list.empty(); withs.push_back(std::move(w)); if (nadie) { pc = x.a; break; }
             ctx.other = withs.back().saved.self;
-            ctx.self = withs.back().list[0];
+            ctx.self = withs.back().list[withs.back().idx];
             pc++; break;
         }
         case OP_POPENV: {
@@ -566,6 +570,7 @@ Value Game::call(int codeId, Ctx ctx, Value* args, int argc) {
             WithFrame& w = withs.back();
             w.idx++;
             while (w.idx < w.list.size() && !w.list[w.idx]->alive) w.idx++;
+            if (w.idx < w.list.size()) w.idx = withSalta(*this, code, x.a - 1, w.saved.self, w.list, w.idx);
             if (w.idx < w.list.size()) { ctx.self = w.list[w.idx]; pc = x.a; }
             else { ctx = w.saved; withs.pop_back(); pc++; }
             break;

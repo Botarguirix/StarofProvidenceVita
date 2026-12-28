@@ -18,6 +18,8 @@
 namespace vs {
 void logf(const char* fmt, ...);
 bool testFileExists(const std::string& dir, const std::string& base);   // debugtour.cpp
+bool esWithMascara(const Game& g, const Code& c, int pc); void withMascara(Game& g, const std::vector<Instance*>& l);   // runtime.cpp
+size_t withSalta(Game& g, const Code& c, int pc, Instance* otro, const std::vector<Instance*>& l, size_t k);   // runtime.cpp
 namespace vaot {
 using namespace aot;
 
@@ -178,15 +180,21 @@ static bool cGuard(Fr& F, const Op& o) {   // atajo de colisiones: sin instancia
 }
 static bool cPushEnv(Fr& F, const Op& o) {
     With w; w.saved = F_C; w.idx = 0; double t = F.s[o.a].num(); drop(F.s[o.a]); F_G.collectTargets(t, F_C, w.list);
+    if (!w.list.empty() && (w.idx = withSalta(F_G, F_G.d.codes[F_G.curCode], o.b, F_C.self, w.list, 0)) >= w.list.size()) w.list.clear();
     const bool nadie = w.list.empty(); F.withs->push_back(std::move(w)); if (nadie) return true;   // se apila igual: el salto va al POPENV y cerraria el with de fuera
-    F_C.other = F.withs->back().saved.self; F_C.self = F.withs->back().list[0];
+    F_C.other = F.withs->back().saved.self; F_C.self = F.withs->back().list[F.withs->back().idx];
     return false;
 }
+static bool cPushEnvMascara(Fr& F, const Op& o) {   // el bucle entero en nativo; al salir, un with vacio que cierra el POPENV
+    With w; w.saved = F_C; w.idx = 0; double t = F.s[o.a].num(); drop(F.s[o.a]); F_G.collectTargets(t, F_C, w.list);
+    withMascara(F_G, w.list); w.list.clear(); F.withs->push_back(std::move(w)); return true;
+}
 static void hPopEnvBreak(Fr& F, const Op&) { if (!F.withs->empty()) { F_C = F.withs->back().saved; F.withs->pop_back(); } }
-static bool cPopEnv(Fr& F, const Op&) {
+static bool cPopEnv(Fr& F, const Op& o) {
     if (F.withs->empty()) return false;
     With& w = F.withs->back(); w.idx++;
     while (w.idx < w.list.size() && !w.list[w.idx]->alive) w.idx++;
+    if (w.idx < w.list.size()) w.idx = withSalta(F_G, F_G.d.codes[F_G.curCode], o.b, w.saved.self, w.list, w.idx);
     if (w.idx < w.list.size()) { F_C.self = w.list[w.idx]; return true; }
     F_C = w.saved; F.withs->pop_back(); return false;
 }
@@ -223,6 +231,34 @@ static bool cSelfCmpK(Fr& F, const Op& o) { return selfCmpK(F, o) == (o.t1 != 0)
 static bool cGlobalCmpK(Fr& F, const Op& o) { return globalCmpK(F, o) == (o.t1 != 0); }
 static void hSelfCmpK(Fr& F, const Op& o) { bool r = selfCmpK(F, o); F.s[o.a] = Value(r ? 1.0 : 0.0); }
 static void hGlobalCmpK(Fr& F, const Op& o) { bool r = globalCmpK(F, o); F.s[o.a] = Value(r ? 1.0 : 0.0); }
+// dos variables (propia con propia u other) comparadas en su sitio, sin copiarlas a la pila. b = la izquierda, propia; c = instancia de la derecha
+// (IT_SELF u other), d = la derecha. Si alguna no es un numero o no existe, las lecturas y la comparacion de siempre, en el mismo orden.
+static inline const double* realDe(Game& g, Instance* i, int var, double& tmp) {
+    if (!i) return nullptr;
+    if (const int bv = g.varBuiltin[var]) {
+        switch (bv) {
+            case BV_X: tmp = i->x; return &tmp; case BV_Y: tmp = i->y; return &tmp;
+            case BV_ID: tmp = (double)i->id; return &tmp; case BV_OBJECT_INDEX: tmp = (double)i->obj; return &tmp;
+            default: return nullptr;
+        }
+    }
+    const Value* v = i->vars.get(var); return v && v->t == VT::Real ? &v->r : nullptr;
+}
+static inline bool varCmp(Fr& F, const Op& o) {
+    Game& g = F_G; Ctx& c = F_C; double ta, tb;
+    if (const double* a = realDe(g, c.self, o.b, ta)) if (const double* b = realDe(g, o.c == IT_SELF ? c.self : c.other, o.d, tb)) {
+        const double eps = 0.00001, diff = *a - *b;   // como cmp()
+        switch (o.u) {
+            case 1: return diff < -eps; case 2: return diff <= eps; case 3: return std::fabs(diff) <= eps;
+            case 4: return std::fabs(diff) > eps; case 5: return diff >= -eps; default: return diff > eps;
+        }
+    }
+    readSelf(g, c, o.b, F.s[o.a]);
+    if (o.c == IT_SELF) readSelf(g, c, o.d, F.s[o.a + 1]); else g.vmRead(c, o.c, o.d, false, 0, 0, F.s[o.a + 1]);
+    return cmp(g, o.u, F.s[o.a], F.s[o.a + 1]);
+}
+static bool cVarCmp(Fr& F, const Op& o) { return varCmp(F, o) == (o.t1 != 0); }
+static void hVarCmp(Fr& F, const Op& o) { bool r = varCmp(F, o); F.s[o.a] = Value(r ? 1.0 : 0.0); }
 static void hSetSelfK(Fr& F, const Op& o) { Value v(o.k); writeSelf(F_G, F_C, o.b, v); }
 #undef F_G
 #undef F_C
@@ -300,6 +336,17 @@ static Prog* build(const GameData& g, const Code& c, const Analysis& A) {
                     emit(nullptr, K_JUMP); jumpTo(pc + 4);
                 } else { Op& o = emit(glob ? (void*)hGlobalCmpK : (void*)hSelfCmpK, K_PLAIN); o.a = d; o.b = x.a; o.u = y.cmp; o.k = lit; }
                 pc += 2; continue;
+            }
+            static const bool sinFusion = std::getenv("VS_SINFUSION") != nullptr;   // comparar
+            if (!sinFusion && selfVar && x.inst == IT_SELF && pc + 2 < n && !need.count(pc + 1) && !need.count(pc + 2) && !guards.count(pc + 1) && !guards.count(pc + 2) &&
+                A.depth[pc + 2] >= 0 && c.ins[pc + 2].op == OP_CMP) {
+                const Ins &z = c.ins[pc + 1], &y = c.ins[pc + 2];
+                if (isPush(z.op) && z.t1 == DT_VAR && z.b == RT_NORMAL && (z.inst == IT_SELF || z.inst == IT_OTHER)) {
+                    const bool salto = pc + 3 < n && (c.ins[pc + 3].op == OP_BT || c.ins[pc + 3].op == OP_BF);
+                    Op& o = emit(salto ? (void*)cVarCmp : (void*)hVarCmp, salto ? K_COND : K_PLAIN); o.a = d; o.b = x.a; o.c = z.inst; o.d = z.a; o.u = y.cmp;
+                    if (salto) { o.t1 = c.ins[pc + 3].op == OP_BT; jumpTo(c.ins[pc + 3].a); emit(nullptr, K_JUMP); jumpTo(pc + 4); }
+                    pc += 2; continue;
+                }
             }
             // constante -> variable propia (x = 3)
             if (pc + 1 < n && !need.count(pc + 1) && !guards.count(pc + 1) && A.depth[pc + 1] >= 0 && constLit(x, lit)) {
@@ -400,10 +447,10 @@ static Prog* build(const GameData& g, const Code& c, const Analysis& A) {
                 break;
             case OP_B: emit(nullptr, K_JUMP); jumpTo(x.a); break;
             case OP_BT: case OP_BF: { Op& o = emit((void*)cTruth, K_COND); o.a = d - 1; o.t1 = x.op == OP_BT; jumpTo(x.a); break; }
-            case OP_PUSHENV: { Op& o = emit((void*)cPushEnv, K_COND); o.a = d - 1; jumpTo(x.a); break; }
+            case OP_PUSHENV: { Op& o = emit(gGame && esWithMascara(*gGame, c, pc) ? (void*)cPushEnvMascara : (void*)cPushEnv, K_COND); o.a = d - 1; o.b = pc; jumpTo(x.a); break; }
             case OP_POPENV:
                 if (x.flags & 1) emit((void*)hPopEnvBreak, K_PLAIN);
-                else { emit((void*)cPopEnv, K_COND); jumpTo(x.a); }
+                else { Op& o = emit((void*)cPopEnv, K_COND); o.b = x.a - 1; jumpTo(x.a); }
                 break;
             case OP_CALL: {
                 Op& o = emit((void*)hCall, K_PLAIN); o.a = d - x.b; o.b = x.a; o.c = x.b;
@@ -537,9 +584,9 @@ static const char* fnName(void* f) {
         {(void*)hPopTop, "poptop"}, {(void*)hPopLocal, "poplocal"}, {(void*)hPopSelf, "popself"}, {(void*)hPopGlobal, "popglobal"},
         {(void*)hPopOther, "popother"}, {(void*)hPopz, "popz"}, {(void*)hDup, "dup"}, {(void*)hNeg, "neg"}, {(void*)hNot, "not"},
         {(void*)hCmp, "cmp"}, {(void*)hCmpK, "cmpk"}, {(void*)cCmp, "?cmp"}, {(void*)cCmpK, "?cmpk"}, {(void*)cTruth, "?truth"},
-        {(void*)cGuard, "?guard"}, {(void*)cPushEnv, "?pushenv"}, {(void*)hPopEnvBreak, "popenvbreak"}, {(void*)cPopEnv, "?popenv"},
+        {(void*)cGuard, "?guard"}, {(void*)cPushEnv, "?pushenv"}, {(void*)cPushEnvMascara, "?pushenvmascara"}, {(void*)hPopEnvBreak, "popenvbreak"}, {(void*)cPopEnv, "?popenv"},
         {(void*)hCall, "call"}, {(void*)hRet, "ret"}, {(void*)cSelfCmpK, "?selfcmpk"}, {(void*)cGlobalCmpK, "?globalcmpk"},
-        {(void*)hSelfCmpK, "selfcmpk"}, {(void*)hGlobalCmpK, "globalcmpk"}, {(void*)hSetSelfK, "setselfk"},
+        {(void*)hSelfCmpK, "selfcmpk"}, {(void*)hGlobalCmpK, "globalcmpk"}, {(void*)hSetSelfK, "setselfk"}, {(void*)cVarCmp, "?varcmp"}, {(void*)hVarCmp, "varcmp"},
         {(void*)hBin<OP_ADD>, "add"}, {(void*)hBin<OP_SUB>, "sub"}, {(void*)hBin<OP_MUL>, "mul"}, {(void*)hBin<OP_DIV>, "div"},
         {(void*)hBin<OP_AND>, "and"}, {(void*)hBin<OP_OR>, "or"}, {(void*)hBinK<OP_ADD>, "addk"}, {(void*)hBinK<OP_SUB>, "subk"},
         {(void*)hBinK<OP_MUL>, "mulk"}, {(void*)hBinK<OP_DIV>, "divk"},

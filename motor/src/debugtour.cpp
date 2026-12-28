@@ -959,7 +959,8 @@ void modsPanel(Game& g) {
     for (int k = 0; k < M_COUNT; k++) {
         
         Fila f; std::string d;
-        if (k == M_FONT) { f.texto = es ? "fuente" : "font"; f.valor = letraNombre(gMods.font); d = es ? "letra de los textos" : "text font"; }
+        if (k == M_FONT) { f.texto = es ? "fuente" : "font"; const int n = letraTotal(), i = gMods.font >= 0 && gMods.font < n ? gMods.font : 0;
+            f.valor = letraNombre(i) + " " + std::to_string(i + 1) + "/" + std::to_string(n); d = es ? "letra de los textos: la original es la 1" : "text font: the original is number 1"; }
         else if (k == M_TSIZE) { f.texto = es ? "tamano del texto" : "text size"; f.valor = std::to_string(gMods.tsize) + "%"; d = es ? "tamano de la letra" : "size of the text"; }
         else if (k == M_PANTALLA) {
             f.texto = es ? "pantalla" : "screen"; f.valor = gMods.vertical ? "vertical" : "horizontal";
@@ -1010,6 +1011,7 @@ void cheatsInit(Game& g) {
 // Boton "logros" del menu de opciones del juego: un obj_button mas, entre el idioma y "back". script 545 = el juego no
 // ejecuta nada al confirmar; la lista la abre cheatsInput cuando ese boton esta activo.
 static int gLogroBoton = -1; static bool gLogroDirecto = false;
+double juegoAncho(Game& g, const std::string& s);   // fn_draw.cpp
 void logroBotonCrear(Game& g, bool /*pausa*/) {
     static int oMenu = -2, oBoton, vExit, vUp, vDown, vCap, vScript, vTip;
     if (oMenu == -2) {
@@ -1026,7 +1028,7 @@ void logroBotonCrear(Game& g, bool /*pausa*/) {
         const Value* vu = ex->vars.get(vUp); Instance* prev = vu ? g.findInstance(vu->ival()) : nullptr; if (!prev) continue;
         Instance* nb = g.createInstance(ex->x, ex->y - 15, oBoton, true); if (!nb) return;
         std::string cap = gMods.lang == 1 ? "logros" : "achievements";
-        nb->x = ex->x + 13 - (int)cap.size() * 4;   // centrado como "back" (letra de 8 px)
+        const Value* ce = ex->vars.get(vCap); nb->x = (float)std::round(ex->x + (juegoAncho(g, ce && ce->isStr() ? ce->toString() : "back") - juegoAncho(g, cap)) / 2);   // centrado como "back", con la fuente que haya
         nb->vars[vCap] = Value::str(cap); nb->vars[vScript] = Value(545.0); if (vTip >= 0) nb->vars[vTip] = Value(0.0);
         nb->vars[vUp] = Value((double)prev->id); nb->vars[vDown] = Value((double)ex->id);
         prev->vars[vDown] = Value((double)nb->id); ex->vars[vUp] = Value((double)nb->id);
@@ -1129,6 +1131,10 @@ bool cheatsInput(Game& g, uint32_t b) {
     auto clearPad = [&]() { for (bool& x : g.in.gpBtn) x = false; for (float& a : g.in.gpAxis) a = 0; };
     if (!gMenuOpen && (pr & 16) && logroBotonActivo(g)) {   // confirmar sobre el boton "logros" del juego
         gMenu = 2; gMenuOpen = true; gLogroList = true; gLogroDirecto = true; gLogroSel = 0; gRepeat = 0; clearPad(); return true;
+    }
+    {   // pruebas (PC): VS_FUENTEROTA="F0 PASO": desde el frame F0 cambia de fuente cada PASO frames (todas en una ejecucion)
+        static int r0 = -1, rp = 0; static bool leido = false; if (!leido) { leido = true; if (const char* e = std::getenv("VS_FUENTEROTA")) std::sscanf(e, "%d %d", &r0, &rp); }
+        if (rp > 0 && g.frame >= r0) gMods.font = ((g.frame - r0) / rp) % letraTotal();
     }
     {   // pruebas (PC): VS_MODSABRIR="FRAME" abre MODS en ese frame; VS_MODSFUENTE=N la deja en esa fuente (como pulsar Der N veces)
         static const char* ab = std::getenv("VS_MODSABRIR"); static const char* fu = std::getenv("VS_MODSFUENTE");

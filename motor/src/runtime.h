@@ -21,7 +21,7 @@ void logf(const char* fmt, ...);
 enum EvType { EV_CREATE = 0, EV_DESTROY = 1, EV_ALARM = 2, EV_STEP = 3, EV_COLLISION = 4, EV_KEYBOARD = 5,
               EV_MOUSE = 6, EV_OTHER = 7, EV_DRAW = 8, EV_KEYPRESS = 9, EV_KEYRELEASE = 10 };
 enum { STEP_NORMAL = 0, STEP_BEGIN = 1, STEP_END = 2 };
-enum { OTHER_OUTSIDE = 0, OTHER_BOUNDARY = 1, OTHER_GAMESTART = 2, OTHER_GAMEEND = 3, OTHER_ROOMSTART = 4,
+enum { OTHER_OUTSIDE = 0, OTHER_OUTSIDEVIEW0 = 40, OTHER_BOUNDARY = 1, OTHER_GAMESTART = 2, OTHER_GAMEEND = 3, OTHER_ROOMSTART = 4,
        OTHER_ROOMEND = 5, OTHER_ANIMEND = 7, OTHER_ENDOFPATH = 8, OTHER_STEAM = 69 };
 
 extern bool gDrawProf;   // perfilador de dibujo por partes (fn_draw.cpp)

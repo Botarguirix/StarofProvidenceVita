@@ -131,3 +131,11 @@ Palanca izquierda mover · palanca derecha apuntar y disparar · L esquivar · R
 - 🎮 Rendimiento: intro, base y tutorial a 60. Primera sala con combate del piso 1 (unas 250 instancias): 45-50 fps, lógica 13-15 ms y dibujo 6,5 ms por cuadro. Igual en el VPK público y en el personal (`sop-p19`, sin AOT). La 1.0.0 solo se midió en la primera sala: no se sabe si es anterior.
 - ⬜ Bajar el coste de la lógica en combate. ⬜ Partida completa, jefes y Microcore en la Vita.
 - ⬜ La lista de logros sigue necesitando el conversor de PC (sale de la página de Steam).
+
+## Versión 1.1.1 (27-12-2026, pedida por el usuario)
+- 🖥️ Evento «fuera de la vista 0» (Other 40), que faltaba: lo usan 16 objetos, y sin él las balas de la pausa no se borraban (Vita: 891 instancias y 29 fps en unos 2 min). En el PC, pausa de 2000 frames: de 236 a 533 instancias antes, ~190 estables ahora. `VS_SINFUERAVISTA=1`: como antes.
+- 🎮 Fuentes 2-5 y las Jersey, legibles en menús; Jersey 15 también en partida. «Original 1/20» en MODS y botón de logros centrado.
+- 🎮 Sala forzada de 20 bloques móviles: lógica de 10,76 a 9,45 ms de mediana (unas 320 instancias). Sigue sin 60 fijos.
+- 🖥️ Quitando el arreglo de las balas, estados idénticos al motor de la 1.1.0 (5 partidas de 5000 frames).
+- 🎮 Vita (PCH-1101, este VPK, 28-12): 2,5 min en pausa con unas 79 instancias y a 60 fps; menú, MODS, Opciones y dos salas del piso 1, unos 6 min, sin cierres. En combate, a 60 salvo tirones sueltos (hasta 37 ms).
+- ⬜ Partida completa, jefes, diálogos con fuentes alternativas y vertical en la Vita.

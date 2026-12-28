@@ -786,6 +786,11 @@ bool cameraRect(double r[4]) {
     if (!gCam.set || a[8] != 0 || !(a[2] > 0) || !(a[3] > 0)) return false;
     r[0] = a[0]; r[1] = a[1]; r[2] = a[0] + a[2]; r[3] = a[1] + a[3]; return true;
 }
+void pixelMap(double m[4]) {
+    const double sx = (double)gTW / gTLW, sy = (double)gTH / gTLH; const double* a = gCam.a;
+    if (!gCam.set || !(a[2] > 0) || !(a[3] > 0)) { m[0] = m[2] = 0; m[1] = sx; m[3] = sy; return; }
+    m[1] = a[6] * sx / a[2]; m[3] = a[7] * sy / a[3]; m[0] = a[0]; m[2] = a[1];
+}
 void setCamera(double vx, double vy, double vw, double vh, double px, double py, double pw, double ph, double angle) {
     flush();
     gCam.set = true; double aa[9] = {vx, vy, vw, vh, px, py, pw, ph, angle}; std::memcpy(gCam.a, aa, sizeof aa);

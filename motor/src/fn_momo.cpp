@@ -44,7 +44,7 @@ VS_FN(real) { return a[0].isStr() ? Value(std::atof(a[0].sref().c_str())) : Valu
 VS_FN(is_undefined) { return Value(a[0].isUndef() ? 1.0 : 0.0); }
 uint32_t gSemilla = 0;   // random_get_seed (fn_sop.cpp)
 VS_FN(random_set_seed) { gSemilla = (uint32_t)a[0].num(); g.rng->seed((uint32_t)a[0].num()); return Value(); }
-VS_FN(randomize) { if (!g.det) g.rng->seed(gSemilla = (uint32_t)std::time(nullptr)); return Value((double)gSemilla); }
+VS_FN(randomize) { static const char* sem = std::getenv("VS_SEMILLA"); if (sem) g.rng->seed(gSemilla = (uint32_t)std::atoi(sem)); else if (!g.det) g.rng->seed(gSemilla = (uint32_t)std::time(nullptr)); return Value((double)gSemilla); }
 VS_FN(color_get_red) { return Value((double)((uint32_t)a[0].num() & 255)); }
 VS_FN(color_get_green) { return Value((double)(((uint32_t)a[0].num() >> 8) & 255)); }
 VS_FN(color_get_blue) { return Value((double)(((uint32_t)a[0].num() >> 16) & 255)); }
@@ -403,6 +403,10 @@ static Instance* placeFirst(Game& g, Ctx& c, double x, double y, double target) 
                 return hit;
             }
         }
+    }
+    if (target >= 100000) {   // una instancia concreta (place_meeting(x, y, other.id)): si esta lejos no hace falta mover a s ni rehacer su caja
+        static const bool sinId = std::getenv("VS_SINFUSION") != nullptr;   // comparar
+        if (!sinId) { Instance* i = g.findInstance((int)target); if (!i || i == s || !i->active || farApart(g, s, x, y, i)) return nullptr; }
     }
     double ox = s->x, oy = s->y; s->x = x; s->y = y; s->bbc.m = -2;
     Instance* hit = nullptr;

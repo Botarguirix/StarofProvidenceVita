@@ -14,6 +14,7 @@ void clear(uint32_t bgrColor);
 // view (mundo) -> port (coordenadas logicas de ventana)
 bool sinEfecto(float alpha);       // con la mezcla actual (normal o aditiva, sin shader) ese alfa no cambia nada
 bool cameraRect(double r[4]);   // lo que ve la camara (x0, y0, x1, y1); false si no hay camara o esta girada
+void pixelMap(double m[4]);   // pixel = (x - m[0]) * m[1], (y - m[2]) * m[3] en el destino actual (sin giro)
 void setCamera(double vx, double vy, double vw, double vh, double px, double py, double pw, double ph, double angle);
 void setBlend(int mode);            // bm_normal 0, bm_add 1, bm_max 2, bm_subtract 3
 void setBlendExt(int src, int dst); // bm_zero 1 .. bm_src_alpha_sat 11 (GMS)

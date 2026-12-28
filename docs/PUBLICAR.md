@@ -19,14 +19,18 @@ Hacen falta unos 50 MB para `assets` y 40 MB libres más. No borres `assets` des
 
 `conversor-windows.zip` es **opcional**: hace la conversión en el PC y añade la lista de logros.
 
-## Novedades
-- Conversor incluido en el VPK, con comprobación de la versión y del espacio libre, barra de avance y recuperación si se corta.
-- Incluye lo de la 1.0.1: pantalla de carga, contorno verde de Microcore y el VPK ya no lee `save/bot.txt`.
+## Novedades de la 1.1.1
+- **Las balas que salían de la pantalla no se borraban** y se iban acumulando: una pausa larga acababa a 30 fps. Ahora se borran, como en el juego original. Estaba en todas las versiones anteriores.
+- **Las fuentes alternativas ya se leen**: se escalan al tamaño de la original.
+- MODS muestra la posición de la fuente («Original 1/20»), para encontrar la original.
+- El botón de logros de Opciones queda centrado con cualquier fuente.
+- Las salas con muchos bloques móviles cuestan alrededor de un 12 % menos de cálculo. Siguen sin ir a 60 fps fijos.
 
 ## Estado comprobado
-- Vita3K, con este mismo VPK: conversión desde cero y tras un corte, con datos idénticos a los del conversor de PC, hasta la intro.
-- PS Vita real (PCH-1101, este mismo VPK): conversión desde cero en unos 18 segundos, con datos idénticos a los del conversor de PC. Intro, menú, parte del tutorial y combate en el piso 1, unos 20 minutos en total, sin cierres.
-- **Sin probar en consola con esta versión:** una partida completa, los jefes, los pisos siguientes y el contorno de Microcore.
+- PS Vita real (PCH-1101, este mismo VPK): intro, menú, MODS, Opciones, dos minutos y medio en pausa (60 fps, sin acumular balas) y dos salas del piso 1, una con enemigos, unos seis minutos en total, sin cierres.
+- PC: partidas automáticas empezando en cinco pisos distintos, sin errores.
+- La conversión de datos no cambia desde la 1.1.0, donde se probó en consola desde cero. No se ha repetido con esta versión.
+- **Sin probar en consola con esta versión:** una partida completa, los jefes, los pisos siguientes, algunas de las fuentes alternativas, los diálogos con ellas y el modo vertical.
 
 ## Problemas conocidos
 - Generar un piso nuevo puede dejar la pantalla parada unos segundos (2,6-4,6 s medidos en una versión anterior).

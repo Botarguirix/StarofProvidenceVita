@@ -693,6 +693,38 @@ void Game::collectTargets(double target, Ctx& ctx, std::vector<Instance*>& out) 
     for (Instance* p : instancesOf(t)) if (p->alive) out.push_back(p);
 }
 
+// Modismo "with (objeto) mask_index = sprite_index;" sobre cientos de instancias: el mismo recorrido sin pasar por la VM.
+// pc = el PUSHENV. true = hecho (el que llama sigue tras el POPENV). Lo usan vm.cpp y vaot.cpp.
+bool esWithMascara(const Game& g, const Code& c, int pc) {
+    static const bool sin = std::getenv("VS_SINWITHMASCARA") != nullptr;   // comparar
+    if (sin || pc + 3 >= (int)c.ins.size()) return false;
+    const Ins &w = c.ins[pc], &a = c.ins[pc + 1], &b = c.ins[pc + 2], &e = c.ins[pc + 3];
+    auto propia = [&](const Ins& x, int bv) { return x.a >= 0 && x.a < (int)g.varBuiltin.size() && g.varBuiltin[x.a] == bv && x.b == 160 && (x.inst == -1 || x.inst == -6); };   // self (o integrada), sin indice
+    return w.a == pc + 3 && e.op == 187 && !(e.flags & 1) && e.a == pc + 1 && (a.op == 192 || a.op == 195) && a.t1 == 5 && propia(a, BV_SPRITE_INDEX) &&
+           b.op == 69 && !(b.flags & 4) && b.t1 == 5 && propia(b, BV_MASK_INDEX);
+}
+// Bucles "with (objeto) { if (variable == other.algo) { ... } }" sin nada tras el if: devuelve la siguiente vuelta (>= k) que hay que ejecutar.
+// Solo se saltan las vueltas que no harian nada: los dos valores son numeros y distintos. Con cualquier duda (texto, variable sin poner) se ejecuta.
+size_t withSalta(Game& g, const Code& c, int pc, Instance* otro, const std::vector<Instance*>& l, size_t k) {
+    static const bool sin = std::getenv("VS_SINWITHFILTRO") != nullptr;   // comparar
+    if (sin || !otro || pc < 0 || pc + 4 >= (int)c.ins.size()) return k;
+    const Ins *p = &c.ins[pc], &a = p[1], &b = p[2];
+    if (p[3].op != 21 || p[3].cmp != 3 || p[4].op != 184 || p[4].a != p[0].a || (a.op != 192 && a.op != 195) || (b.op != 192 && b.op != 195)) return k;
+    if (a.t1 != 5 || b.t1 != 5 || a.b != 160 || b.b != 160 || a.inst != -1 || b.inst != -2 || g.varBuiltin[a.a]) return k;
+    double v; const int bv = g.varBuiltin[b.a];
+    if (bv) { Value t; if (bv >= BV_ROOM || !g.getBuiltin(bv, otro, -1, t) || t.t != VT::Real) return k; v = t.r; }
+    else { const Value* t = otro->vars.get(b.a); if (!t || t->t != VT::Real) return k; v = t->r; }
+    for (; k < l.size(); k++) {
+        if (!l[k]->alive) continue;
+        const Value* t = l[k]->vars.get(a.a);
+        if (!t || t->t != VT::Real || !(std::fabs(t->r - v) > 0.00001)) break;
+    }
+    return k;
+}
+void withMascara(Game& g, const std::vector<Instance*>& l) {
+    for (Instance* i : l) if (i->alive && i->mask != i->sprite) { const int m0 = g.maskOf(i); i->mask = i->sprite; if (g.maskOf(i) != m0) { gGeomEpoch++; geomTouchObj(i->obj); } }
+}
+
 // huella del estado del juego (instancias, variables, globales): para comparar el codigo nativo con el interprete
 static uint64_t hmix(uint64_t h, uint64_t v) { h ^= v + 0x9E3779B97F4A7C15ull + (h << 6) + (h >> 2); return h * 0x100000001B3ull; }
 static uint64_t hval(uint64_t h, const Value& v) {
@@ -1118,7 +1150,9 @@ bool Game::setBuiltin(int bv, Instance* i, int idx, const Value& v) {
     if (bv >= BV_VIEW_VISIBLE && bv <= BV_VIEW_OBJECT) return viewVar(*this, bv, idx, nullptr, &v);
     if (!i) return true;
     switch (bv) {
-        case BV_X: i->x = v.num(); gGeomEpoch++; geomTouchObj(i->obj); return true; case BV_Y: i->y = v.num(); gGeomEpoch++; geomTouchObj(i->obj); return true;
+        // Solo cuenta como cambio de geometria si el valor cambia de verdad: hay juegos que reescriben la misma mascara a todos los suelos en cada paso
+#define GEOM(campo, valor) do { const auto antes = campo; campo = (valor); if (!(antes == campo)) { gGeomEpoch++; geomTouchObj(i->obj); } } while (0)
+        case BV_X: GEOM(i->x, v.num()); return true; case BV_Y: GEOM(i->y, v.num()); return true;
         case BV_XPREV: i->xprev = v.num(); return true; case BV_YPREV: i->yprev = v.num(); return true;
         case BV_XSTART: i->xstart = v.num(); return true; case BV_YSTART: i->ystart = v.num(); return true;
         case BV_HSPEED: i->setHspeed((float)v.num()); return true;   // SV_HSpeed -> CInstance::SetHspeed (GMS 1.4)
@@ -1126,11 +1160,12 @@ bool Game::setBuiltin(int bv, Instance* i, int idx, const Value& v) {
         case BV_SPEED: i->setSpeed((float)v.num()); return true;
         case BV_DIRECTION: i->setDirection((float)v.num()); return true;
         case BV_IMAGE_INDEX: i->image_index = v.num(); return true; case BV_IMAGE_SPEED: i->image_speed = v.num(); return true;
-        case BV_XSCALE: i->xscale = v.num(); gGeomEpoch++; geomTouchObj(i->obj); return true; case BV_YSCALE: i->yscale = v.num(); gGeomEpoch++; geomTouchObj(i->obj); return true;
-        case BV_ANGLE: i->angle = v.num(); gGeomEpoch++; geomTouchObj(i->obj); return true; case BV_ALPHA: i->alpha = v.num(); return true;
+        case BV_XSCALE: GEOM(i->xscale, v.num()); return true; case BV_YSCALE: GEOM(i->yscale, v.num()); return true;
+        case BV_ANGLE: GEOM(i->angle, v.num()); return true; case BV_ALPHA: i->alpha = v.num(); return true;
         case BV_BLEND: i->blend = (uint32_t)v.num(); return true;
-        case BV_SPRITE_INDEX: { int ns = v.ival(); if (ns != i->sprite) { prefetchSprite(*this, ns); prefetchSpriteFamily(*this, ns); } i->sprite = ns; gGeomEpoch++; geomTouchObj(i->obj); return true; }
-        case BV_MASK_INDEX: i->mask = v.ival(); gGeomEpoch++; geomTouchObj(i->obj); return true;
+        case BV_SPRITE_INDEX: { int ns = v.ival(); if (ns != i->sprite) { prefetchSprite(*this, ns); prefetchSpriteFamily(*this, ns); } const int m0 = maskOf(i); i->sprite = ns; if (maskOf(i) != m0) { gGeomEpoch++; geomTouchObj(i->obj); } return true; }
+        case BV_MASK_INDEX: { const int m0 = maskOf(i); i->mask = v.ival(); if (maskOf(i) != m0) { gGeomEpoch++; geomTouchObj(i->obj); } return true; }
+#undef GEOM
         case BV_DEPTH: i->depth = v.num(); return true;
         case BV_VISIBLE: i->visible = v.truthy(); return true;
         case BV_SOLID: i->solid = v.truthy(); return true;
@@ -1379,6 +1414,8 @@ static uint64_t objGeom(int obj) { return obj >= 0 && (size_t)obj < gObjGeom.siz
 struct StepGrid {
     int target = -1; size_t n = 0; const Instance* first = nullptr; uint64_t useTick = 0;
     std::vector<std::pair<int, uint64_t>> objs;   // objetos presentes en la lista y su epoca al construir
+    std::vector<std::vector<int>> objIdx;         // indices en la lista de cada uno de objs
+    long reb = -1; uint64_t extraCtr = 0; bool parcial = false; std::vector<int> extra;   // uso parcial (placeGridGet): los que se movieron, aparte
     double ox = 0, oy = 0; int gw = 0, gh = 0; static constexpr double kCell = 64;
     std::vector<std::vector<int>> cells; std::vector<int> always;
 };
@@ -1396,10 +1433,12 @@ static StepGrid* stepGridFor(Game& g, int target, const std::vector<Instance*>& 
     StepGrid& G = *best; G.useTick = ++gStepTick;
     if (stepGridValid(g, G, target)) return &G;
     G.target = target; G.n = list.size(); G.first = list.empty() ? nullptr : list[0];
-    G.objs.clear(); G.always.clear();
-    for (Instance* in : list) {
-        bool seen = false; for (auto& oe : G.objs) if (oe.first == in->obj) { seen = true; break; }
-        if (!seen) G.objs.push_back({in->obj, objGeom(in->obj)});
+    G.objs.clear(); G.always.clear(); G.reb = gByObjRebuilds; G.parcial = false; G.extraCtr = 0; for (auto& v : G.objIdx) v.clear();
+    for (size_t k = 0, ult = 0; k < list.size(); k++) {
+        const int ob = list[k]->obj; size_t q = ult < G.objs.size() && G.objs[ult].first == ob ? ult : 0;
+        while (q < G.objs.size() && G.objs[q].first != ob) q++;
+        if (q == G.objs.size()) { G.objs.push_back({ob, objGeom(ob)}); if (G.objIdx.size() <= q) G.objIdx.emplace_back(); }
+        G.objIdx[q].push_back((int)k); ult = q;
     }
     std::vector<double> bb(list.size() * 4); std::vector<char> ok(list.size(), 0);
     double minx = 1e18, miny = 1e18, maxx = -1e18, maxy = -1e18;
@@ -1454,6 +1493,18 @@ static void stepGridQuery(const StepGrid& G, double l, double t, double r, doubl
 // place_meeting / instance_place con muchas instancias del objetivo (fn_momo.cpp): la misma rejilla que la fase de colisiones.
 // placeGridGet se llama ANTES de mover temporalmente a la instancia que pregunta (si no, la rejilla la guardaria en esa posicion);
 // placeGridQuery devuelve, en orden, los indices de instancesOf(target) cuya caja puede tocar la dada (los demas no pueden chocar).
+// Si solo se han movido unos pocos objetos (los bloques moviles entre cientos de suelos quietos) la rejilla sigue valiendo para los demas:
+// las instancias de los que cambiaron se anaden siempre a los candidatos. La lista tiene que ser la misma (mismos indices).
+static bool stepGridParcial(StepGrid& G, const std::vector<Instance*>& list) {
+    if (G.reb != gByObjRebuilds || list.size() != G.n || list.empty() || list[0] != G.first) return false;
+    if (G.parcial && G.extraCtr == gObjGeomCtr) return true;
+    G.extra.clear();
+    for (size_t q = 0; q < G.objs.size(); q++) if (objGeom(G.objs[q].first) != G.objs[q].second) {
+        if (G.extra.size() + G.objIdx[q].size() > 48 || (G.extra.size() + G.objIdx[q].size()) * 2 > G.n) return false;
+        G.extra.insert(G.extra.end(), G.objIdx[q].begin(), G.objIdx[q].end());
+    }
+    G.parcial = true; G.extraCtr = gObjGeomCtr; return true;
+}
 const void* placeGridGet(Game& g, int target) {
     const auto& list = g.instancesOf(target);
     if (list.size() < 32) return nullptr;
@@ -1461,12 +1512,15 @@ const void* placeGridGet(Game& g, int target) {
     // en un frame, ese objeto se recorre entero el resto del frame (mismo resultado)
     static std::vector<std::pair<int, int>> rehechas; if ((int)rehechas.size() <= target) rehechas.resize(target + 1, {-1, 0});
     auto& q = rehechas[target]; if (q.first != g.frame) q = {g.frame, 0};
-    for (auto& sg : gStepGrids) if (sg.target == target && stepGridValid(g, sg, target)) { sg.useTick = ++gStepTick; return &sg; }
+    for (auto& sg : gStepGrids) if (sg.target == target && stepGridValid(g, sg, target)) { sg.useTick = ++gStepTick; sg.parcial = false; return &sg; }
+    static const bool sinParcial = std::getenv("VS_SINPARCIAL") != nullptr;   // comparar
+    if (!sinParcial) for (auto& sg : gStepGrids) if (sg.target == target && stepGridParcial(sg, list)) { sg.useTick = ++gStepTick; return &sg; }
     if (q.second >= 2) return nullptr;
     q.second++; return stepGridFor(g, target, list);
 }
 void placeGridQuery(const void* G, double l, double t, double r, double b, std::vector<int>& out) {
-    stepGridQuery(*(const StepGrid*)G, l, t, r, b, 0, out);
+    const StepGrid& S = *(const StepGrid*)G; stepGridQuery(S, l, t, r, b, 0, out);
+    if (S.parcial && !S.extra.empty()) { out.insert(out.end(), S.extra.begin(), S.extra.end()); std::sort(out.begin(), out.end()); out.erase(std::unique(out.begin(), out.end()), out.end()); }
 }
 
 void recortesFrame(Game& g); bool recortePaso(Game& g, Instance* i); bool recorteLejos(const Game& g, const Instance* i);   // atajos.cpp
@@ -1581,16 +1635,25 @@ void Game::step() {
     phase(4);
     CORTE();
     // fuera de la room
+    static const bool miraVista = std::getenv("VS_SINFUERAVISTA") == nullptr;   // VS_SINFUERAVISTA=1: como antes
     for (size_t k = 0; k < list.size(); k++) {
-        if (!tiene(k, EV_OTHER, OTHER_OUTSIDE)) continue;
+        const bool sala = tiene(k, EV_OTHER, OTHER_OUTSIDE), vista = miraVista && tiene(k, EV_OTHER, OTHER_OUTSIDEVIEW0);
+        if (!sala && !vista) continue;
         Instance* i = list[k];
         if (!i->alive) continue;
-        EvRef e = findEvent(i->obj, EV_OTHER, OTHER_OUTSIDE);
-        if (e.code < 0) continue;
-        double l, t, r, b; bbox(i, l, t, r, b);
-        bool out = r < 0 || l > roomW || b < 0 || t > roomH;
-        if (out && !i->wasOutside) fireEvent(i, EV_OTHER, OTHER_OUTSIDE);
-        i->wasOutside = out;
+        double l, t, r, b;
+        if (sala && findEvent(i->obj, EV_OTHER, OTHER_OUTSIDE).code >= 0) {
+            bbox(i, l, t, r, b);
+            bool out = r < 0 || l > roomW || b < 0 || t > roomH;
+            if (out && !i->wasOutside) fireEvent(i, EV_OTHER, OTHER_OUTSIDE);
+            i->wasOutside = out;
+            if (!i->alive) continue;
+        }
+        // fuera de la vista 0 (Other 40): como el motor oficial, en cada frame que siga entero fuera. Star of Providence borra asi sus balas
+        if (vista && viewsEnabled && views[0].visible && findEvent(i->obj, EV_OTHER, OTHER_OUTSIDEVIEW0).code >= 0) {
+            const ViewState& v = views[0]; bbox(i, l, t, r, b);
+            if (r < v.xview || l > v.xview + v.wview || b < v.yview || t > v.yview + v.hview) fireEvent(i, EV_OTHER, OTHER_OUTSIDEVIEW0);
+        }
     }
     phase(5);
     CORTE();

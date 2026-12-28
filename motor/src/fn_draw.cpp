@@ -178,7 +178,8 @@ void Game::drawInstanceDefault(Instance* i) {
 
 // ------------------------------------------------------------------ fuentes (font_add_sprite)
 struct RGlyph { SFrame f; double w = 0, offset = 0; bool valid = false; };
-struct RFont { int first = 32; std::vector<RGlyph> glyphs; std::vector<uint16_t> idx;   /* idx (fuentes de datos): caracter - first -> glyphs; 0 = vacio */ double lineH = 16, spaceW = 8; int spr = -1; double sep = 0; bool prop = true; };
+struct RFont { int first = 32; std::vector<RGlyph> glyphs; std::vector<uint16_t> idx;   /* idx (fuentes de datos): caracter - first -> glyphs; 0 = vacio */ double lineH = 16, spaceW = 8; int spr = -1; double sep = 0; bool prop = true;
+    mutable int altSt = -1; mutable double altCapY = 0, altCapH = 0, altKx = 1, altKy = 1; mutable bool altMayus = false; };   // fuente de MODS: medidas de esta (altMedir)
 static std::vector<RFont> gFonts;
 
 static const RGlyph* glyphFor(const RFont& f, uint32_t ch) {
@@ -251,7 +252,7 @@ static bool ttfGlifo(uint32_t cp, std::vector<uint8_t>& alpha, int& w, int& h, i
     if (w > 0 && h > 0) stbtt_MakeGlyphBitmap(&gTtfInfo, alpha.data(), w, h, w, gTtfScale, gTtfScale, gi);
     return true;
 }
-static struct { bool tried = false, ok = false; int tex = -1; float px = 48, ascent = 0, lineH = 0; std::unordered_map<uint32_t, AltGlyph> g; } gAlt;
+static struct { bool tried = false, ok = false; int tex = -1; float px = 48, ascent = 0, lineH = 0; std::unordered_map<uint32_t, AltGlyph> g; std::vector<uint8_t> a; int W = 0; float cap = 0; } gAlt;   // a: el atlas en memoria (de el salen los tamanos pequenos)
 static double fontNowMs() { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 // Cache del atlas (1.3: rasterizarlo con scePvf cuesta ~640 ms en el primer frame). La plataforma pone la ruta; se
 // genera en la propia consola a partir de su fuente del sistema, igual que el resto de vsdata.
@@ -264,6 +265,16 @@ static std::string altCachePath() {
     if (gFontCachePath.empty() || gAltStyle == 1) return gFontCachePath;
     std::string p = gFontCachePath; size_t dot = p.rfind('.');
     return (dot == std::string::npos ? p : p.substr(0, dot)) + "_" + std::to_string(gAltStyle) + (dot == std::string::npos ? "" : p.substr(dot));
+}
+// Ajusta la caja de cada letra a su tinta (la de la consola trae margen) y mide las mayusculas
+static void altRecorta() {
+    for (auto& [cp, q] : gAlt.g) {
+        int x0 = 1 << 30, y0 = 1 << 30, x1 = -1, y1 = -1; const int ax = (int)q.u0, ay = (int)q.v0, w = (int)q.w, h = (int)q.h;
+        for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) if (gAlt.a[(size_t)(ay + j) * gAlt.W + ax + i] >= 64) { x0 = std::min(x0, i); x1 = std::max(x1, i); y0 = std::min(y0, j); y1 = std::max(y1, j); }
+        if (x1 < 0) { q.w = q.h = 0; continue; }
+        q.u0 = (float)(ax + x0); q.v0 = (float)(ay + y0); q.w = (float)(x1 - x0 + 1); q.h = (float)(y1 - y0 + 1); q.u1 = q.u0 + q.w; q.v1 = q.v0 + q.h; q.xoff += x0; q.yoff += y0;
+    }
+    auto it = gAlt.g.find('H'); gAlt.cap = it != gAlt.g.end() && it->second.h > 0 ? it->second.h : gAlt.px * 0.7f;
 }
 static bool altFromCache(double tA) {
     std::string cp = altCachePath();
@@ -285,7 +296,7 @@ static bool altFromCache(double tA) {
     for (size_t i = 0; i < alpha.size(); i++) { rgba[i * 4] = rgba[i * 4 + 1] = rgba[i * 4 + 2] = 255; rgba[i * 4 + 3] = alpha[i]; }
     gAlt.tex = gfx::createDynamic(rgba.data(), (int)W, (int)H, true);
     if (gAlt.tex == -1) return false;
-    gAlt.ascent = asc; gAlt.lineH = lh; gAlt.g = std::move(gl); gAlt.ok = true;
+    gAlt.ascent = asc; gAlt.lineH = lh; gAlt.g = std::move(gl); gAlt.ok = true; gAlt.a = std::move(alpha); gAlt.W = (int)W; altRecorta();
     logf("[fuente] fuente del sistema desde la cache: %d glifos en %.0f ms\n", (int)gAlt.g.size(), fontNowMs() - tA);
     return true;
 }
@@ -339,15 +350,54 @@ static bool altBuild() {
     int inked = 0; for (auto& r : raws) for (uint8_t v : r.a) if (v) { inked++; break; }
     gAlt.ok = gAlt.tex != -1 && !gAlt.g.empty() && inked > 20;   // sin tinta (fuente rota): se queda la fuente del juego
     if (gAlt.ok && !ttf) altToCache(W, H, rgba);
+    if (gAlt.ok) { gAlt.a.resize((size_t)W * H); for (size_t i = 0; i < gAlt.a.size(); i++) gAlt.a[i] = rgba[i * 4 + 3]; gAlt.W = W; altRecorta(); }
     logf("[fuente] fuente del sistema: %d glifos (%d con tinta) en %.0f ms, atlas %dx%d, %.0f px (ascenso %.1f, linea %.1f)%s\n", (int)gAlt.g.size(), inked, fontNowMs() - tA, W, H,
          (double)gAlt.px, (double)gAlt.ascent, (double)gAlt.lineH, gAlt.ok ? "" : " -> NO se usa (queda la fuente del juego)");
     return gAlt.ok;
+}
+// El juego se dibuja a 240x294 y luego se amplia: una letra de 48 px encogida ahi a 7 quedaba deshecha. Por cada tamano que hace falta (alto de
+// las mayusculas en pixeles del destino) se genera un atlas con cada letra ya encogida, promediando, y con su caja en pixeles enteros.
+struct AltTam { int cap = 0, kx = 0, tex = -1, uso = 0; std::unordered_map<uint32_t, AltGlyph> g; };
+static std::vector<AltTam> gAltTam;
+static void altTamBorra() { for (auto& t : gAltTam) if (t.tex != -1) gfx::freeDynamic(t.tex); gAltTam.clear(); }
+static const AltTam* altTam(int cap, double rx, int frame) {   // rx: ancho respecto al alto (1 = proporcion de la fuente)
+    const int kq = (int)std::lround(rx * 100);
+    for (auto& t : gAltTam) if (t.cap == cap && t.kx == kq) { t.uso = frame; return t.tex != -1 ? &t : nullptr; }
+    if (gAltTam.size() >= 24) { size_t v = 0; for (size_t k = 1; k < gAltTam.size(); k++) if (gAltTam[k].uso < gAltTam[v].uso) v = k;
+        if (gAltTam[v].uso == frame) return nullptr; if (gAltTam[v].tex != -1) gfx::freeDynamic(gAltTam[v].tex); gAltTam.erase(gAltTam.begin() + v); }
+    AltTam T; T.cap = cap; T.kx = kq; T.uso = frame;
+    const double ky = cap / (double)gAlt.cap, kx = ky * kq / 100.0; const int W = 512; int x = 1, y = 1, fila = 0;
+    std::vector<uint32_t> cps; for (auto& q : gAlt.g) cps.push_back(q.first); std::sort(cps.begin(), cps.end());
+    for (uint32_t cp : cps) {
+        const AltGlyph& q = gAlt.g[cp]; AltGlyph n{}; n.adv = q.adv;
+        if (q.w > 0) {
+            n.w = (float)std::max(1L, std::lround(q.w * kx)); n.h = (float)std::max(1L, std::lround(q.h * ky)); n.xoff = (float)std::lround(q.xoff * kx);
+            const long base = std::lround((q.yoff + q.h) * ky); n.yoff = (float)base - n.h;   // el borde de abajo manda: todas sobre la misma linea
+            if (x + (int)n.w + 1 > W) { x = 1; y += fila + 1; fila = 0; }
+            n.u0 = (float)x; n.v0 = (float)y; n.u1 = x + n.w; n.v1 = y + n.h; x += (int)n.w + 1; fila = std::max(fila, (int)n.h);
+        }
+        T.g[cp] = n;
+    }
+    int H = 1; while (H < y + fila + 1) H *= 2;
+    std::vector<uint8_t> px((size_t)W * H * 4, 255); for (size_t i = 3; i < px.size(); i += 4) px[i] = 0;
+    const double fuerza = cap <= 10 ? 1.5 : cap <= 16 ? 1.2 : 1.0;   // muy pequenas: trazos de menos de un pixel, mas opacos
+    for (auto& [cp, n] : T.g) {
+        if (n.w <= 0) continue; const AltGlyph& q = gAlt.g[cp]; const double sx = q.w / n.w, sy = q.h / n.h;
+        for (int j = 0; j < (int)n.h; j++) for (int i = 0; i < (int)n.w; i++) {
+            const double xa = i * sx, xb = xa + sx, ya = j * sy, yb = ya + sy; double s = 0, p = 0;
+            for (int v = (int)ya; v < yb && v < (int)q.h; v++) { const double wy = std::min(yb, v + 1.0) - std::max(ya, (double)v);
+                for (int u = (int)xa; u < xb && u < (int)q.w; u++) { const double wt = wy * (std::min(xb, u + 1.0) - std::max(xa, (double)u)); s += wt * gAlt.a[((size_t)q.v0 + v) * gAlt.W + (size_t)q.u0 + u]; p += wt; } }
+            px[(((size_t)n.v0 + j) * W + (size_t)n.u0 + i) * 4 + 3] = (uint8_t)std::min(255.0, p > 0 ? s / p * fuerza : 0);
+        }
+    }
+    T.tex = gfx::createDynamic(px.data(), W, H, true);
+    gAltTam.push_back(std::move(T)); return gAltTam.back().tex != -1 ? &gAltTam.back() : nullptr;
 }
 static bool altOn() {
     if (gMods.font < 1 || gMods.font >= letraTotal()) return false;   // un indice que ya no existe: la original
     if (gMods.font != gAltBuiltStyle) {   // cambio de estilo en MODS: atlas nuevo
         if (gAlt.tex != -1) gfx::freeDynamic(gAlt.tex);
-        gAlt.tex = -1; gAlt.ok = false; gAlt.tried = false; gAlt.g.clear();
+        gAlt.tex = -1; gAlt.ok = false; gAlt.tried = false; gAlt.g.clear(); gAlt.a.clear(); altTamBorra(); for (auto& f : gFonts) f.altSt = -1;
         gAltStyle = gMods.font; gAltBuiltStyle = gMods.font;
     }
     if (!gAlt.tried) altBuild();
@@ -358,10 +408,27 @@ static const AltGlyph* altGlyph(uint32_t cp) {
     if (it == gAlt.g.end()) { int mk; uint32_t b = baseChar(cp, mk); it = gAlt.g.find(b); if (it == gAlt.g.end()) return nullptr; }
     return &it->second;
 }
-// 24-11 (pedido del usuario): las fuentes del sistema que no son negrita se veian pequenas: uno o dos tamanos mas
-static double altScale(const RFont& f) {
-    double k = gAltBuiltStyle == 2 ? 1.12 : gAltBuiltStyle == 3 ? 1.20 : gAltBuiltStyle == 4 ? 1.15 : 1.0;   // normal, estrecha, remates
-    return f.lineH * 0.82 / gAlt.lineH * k;
+// Medidas de la fuente del juego que se sustituye: las mayusculas de la de MODS ocupan el mismo alto y, de media, no mas ancho (las cajas y menus
+// estan hechos a su medida). La del juego dibuja las minusculas como mayusculas: con ella se escribe todo en mayusculas.
+static void altMedir(const RFont& f) {
+    if (f.altSt == gAltBuiltStyle) return; f.altSt = gAltBuiltStyle;
+    auto val = [&](uint32_t c) { const RGlyph* g = glyphFor(f, c); return g && g->valid && g->f.sh > 0 ? g : nullptr; };
+    f.altMayus = !val('A') && val('a');
+    const RGlyph* r = val('H'); if (!r) r = val('h'); if (!r) r = val('0');
+    f.altCapY = r ? r->f.ty : f.lineH * 0.1; f.altCapH = r ? r->f.sh : f.lineH * 0.7;
+    double a = 0, b = 0; int na = 0, nb = 0;
+    for (uint32_t c = 'A'; c <= 'Z'; c++) {
+        const RGlyph* g = val(c); if (!g) g = val(c + 32); if (g) { a += g->w + f.sep; na++; }
+        auto it = gAlt.g.find(c); if (it != gAlt.g.end()) { b += it->second.adv; nb++; }
+    }
+    f.altKy = f.altCapH / gAlt.cap; f.altKx = f.altKy;
+    if (na && nb && b > 0) f.altKx = std::min(f.altKy, std::max(f.altKy * 0.6, (a / na) / (b / nb)));
+    logf("[fuente] del juego: linea %g, mayusculas %g+%g, avance %.1f, solo mayusculas %d -> escala %.3f x %.3f%c", f.lineH, f.altCapY, f.altCapH, na ? a / na : 0.0, (int)f.altMayus, f.altKx, f.altKy, 10);
+}
+static uint32_t altMay(const RFont& f, uint32_t cp) {
+    if (!f.altMayus) return cp;
+    if (cp >= 'a' && cp <= 'z') return cp - 32;
+    return cp >= 0xE0 && cp <= 0xFE && cp != 0xF7 ? cp - 32 : cp;
 }
 
 // ---- Texto del runner: UTF-8, letras acentuadas compuestas e iconos de botones
@@ -419,7 +486,11 @@ static double iconWidth(const RFont& f, uint32_t c) {
 }
 static double charAdvance(const RFont& f, uint32_t cp) {
     if (isIcon(cp)) return iconWidth(f, cp) + f.sep;
-    if (altOn()) { const AltGlyph* a = altGlyph(cp); double k = altScale(f); return a ? a->adv * k : f.spaceW; }
+    if (altOn()) {   // en unidades enteras de la fuente del juego, y siempre con un hueco entre letra y letra
+        altMedir(f); const AltGlyph* a = altGlyph(altMay(f, cp)); if (!a) return f.spaceW;
+        double v = std::round(a->adv * f.altKx); if (a->w > 0) v = std::max(v, std::round(a->xoff * f.altKx) + std::max(1.0, std::round(a->w * f.altKx)) + 1);
+        return std::max(1.0, v);
+    }
     int mk; uint32_t b = baseChar(cp, mk);
     const RGlyph* g = glyphFor(f, b);
     return g ? g->w + f.sep : f.spaceW;
@@ -617,11 +688,27 @@ void Game::drawText(double x, double y, const std::string& s0, double xs, double
                 }
                 cx += adv; continue;
             }
-            if (altOn()) {   // fuente del sistema: la linea base cae donde la de la fuente del juego (~0,8 de la celda)
-                const AltGlyph* ag = altGlyph(cp);
-                if (ag && ag->w > 0) {
-                    double k = altScale(f), base = cy + L * 0.80;
-                    double lx0 = cx + ag->xoff * k, ly0 = base + ag->yoff * k, lx1 = lx0 + ag->w * k, ly1 = ly0 + ag->h * k;
+            if (altOn()) {   // fuente de MODS: la linea base cae donde la de la fuente del juego
+                altMedir(f); const uint32_t cm = altMay(f, cp); const AltGlyph* ag = altGlyph(cm);
+                double pm[4]; gfx::pixelMap(pm); const double sX = std::fabs(xs * pm[1]), sY = std::fabs(ys * pm[3]);
+                int capPx = (int)std::max(4L, std::lround(f.altCapH * sY)); if (capPx > 16) capPx = (capPx + 1) & ~1;
+                const AltTam* T = ag && ag->w > 0 && capPx < gAlt.cap && sX > 0 && sY > 0 ? altTam(capPx, f.altKx / f.altKy * (sX / sY), frame) : nullptr;
+                if (T) {
+                    auto it = T->g.find(cm); if (it == T->g.end()) { int m2; it = T->g.find(baseChar(cm, m2)); }
+                    if (it != T->g.end() && it->second.w > 0) {
+                        const AltGlyph& q = it->second; double lx0 = cx + q.xoff / sX, ly0 = cy + f.altCapY + f.altCapH + q.yoff / sY;
+                        float xy[8]; P(lx0, ly0, xy[0], xy[1]);
+                        if (ang == 0 && xs > 0 && ys > 0) {   // a pixeles enteros del destino
+                            const double X0 = std::floor((xy[0] - pm[0]) * pm[1] + 0.5 + 1e-4) / pm[1] + pm[0], Y0 = std::floor((xy[1] - pm[2]) * pm[3] + 0.5 + 1e-4) / pm[3] + pm[2];
+                            const float X = (float)X0, Y = (float)Y0, X2 = (float)(X0 + q.w / pm[1]), Y2 = (float)(Y0 + q.h / pm[3]);
+                            float r[8] = {X, Y, X2, Y, X2, Y2, X, Y2}; std::memcpy(xy, r, sizeof r);
+                        } else { const double lx1 = lx0 + q.w / sX, ly1 = ly0 + q.h / sY; P(lx1, ly0, xy[2], xy[3]); P(lx1, ly1, xy[4], xy[5]); P(lx0, ly1, xy[6], xy[7]); }
+                        float uv[8] = {q.u0, q.v0, q.u1, q.v0, q.u1, q.v1, q.u0, q.v1};
+                        gfx::quad(T->tex, xy, uv, cc, (float)alpha);
+                    }
+                } else if (ag && ag->w > 0) {
+                    double k = f.altKy, base = cy + f.altCapY + f.altCapH;
+                    double lx0 = cx + ag->xoff * f.altKx, ly0 = base + ag->yoff * k, lx1 = lx0 + ag->w * f.altKx, ly1 = ly0 + ag->h * k;
                     float xy[8]; P(lx0, ly0, xy[0], xy[1]); P(lx1, ly0, xy[2], xy[3]); P(lx1, ly1, xy[4], xy[5]); P(lx0, ly1, xy[6], xy[7]);
                     float uv[8] = {ag->u0, ag->v0, ag->u1, ag->v0, ag->u1, ag->v1, ag->u0, ag->v1};
                     gfx::quad(gAlt.tex, xy, uv, cc, (float)alpha);
@@ -1135,6 +1222,10 @@ void overlayRect(float x1, float y1, float x2, float y2, uint32_t bgr, float alp
     uint32_t cc[4] = {bgr, bgr, bgr, bgr};
     gfx::quad(-1, xy, uv, cc, alpha);
 }
+double juegoAncho(Game& g, const std::string& s) {
+    static int vf = -2; if (vf == -2) { vf = -1; for (size_t v = 0; v < g.d.varNames.size(); v++) if (g.d.varNames[v] == "font_nes") vf = (int)v; }
+    const Value* q = vf >= 0 ? g.globals.get(vf) : nullptr; const int k = q ? q->ival() - 1000 : -1;
+    return k < 0 || k >= (int)gFonts.size() ? 8.0 * s.size() : textLineWidth(gFonts[k], s, 0, s.size()); }   // ancho con la fuente de los menus del juego
 int gTextoFuente = -1; double gTextoMult = 1.3;   // pruebas de tamano/fuente del texto del runner
 void overlayText(Game& g, double x, double y, const std::string& s, double scale, uint32_t bgr, double alpha) {
     if (gFonts.empty()) return;

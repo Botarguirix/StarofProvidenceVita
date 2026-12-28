@@ -1,4 +1,5 @@
 // Plataforma PC (pruebas): SDL2 + OpenGL 2.1 compat. Ventana 960x544 (= Vita) por defecto.
+#include <algorithm>
 #include "runtime.h"
 namespace vs { void guionMando(Game& g, const std::string& dir); void calentarShaders(Game& g); }   // fn_gms1.cpp
 #include "yyc.h"
@@ -131,7 +132,7 @@ int main(int argc, char** argv) {
     std::string gameDir = argc > 2 ? argv[2] : "C:/Program Files (x86)/Steam/steamapps/common/ValdisStoryAbyssalCity";
     std::string saveDir = argc > 3 ? argv[3] : "build/save";
     int detSeed = -1, hashEvery = 0; bool noAot = false; const char* samplePath = nullptr;
-    int benchFrom = -1; double benchStep = 0, benchDraw = 0, benchAfter = 0; long benchN = 0;
+    int benchFrom = -1; double benchStep = 0, benchDraw = 0, benchAfter = 0; long benchN = 0; std::vector<double> benchMs;
     int discardEvery = 0;
     int maxFrames = -1; int scale = 1; bool turbo = false, prof = false, profCode = false; int budgetMB = 1024;
     std::vector<std::pair<int, std::string>> shots;
@@ -322,11 +323,20 @@ int main(int argc, char** argv) {
             if (slowThr > 0) vs::gSlowFnWatch = 1 << 30;   // cronometrar cada script/funcion (desglose por frame)
             Uint64 s0 = SDL_GetPerformanceCounter();
             int roomBefore = game.room;
+#ifdef _WIN32
+            static const bool sampPaso = std::getenv("VS_SAMPLOGICA") != nullptr;   // el muestreador, solo durante la logica
+            if (samplePath && benchFrom >= 0 && sampPaso) { if (!gSampThread) startSampler(); gSampOn = game.frame >= benchFrom; }
+#endif
             game.step();
+#ifdef _WIN32
+            if (sampPaso) gSampOn = false;
+#endif
             { static const bool cal = std::getenv("VS_CALENTAR") != nullptr; if (cal && game.frame > 30) vs::calentarShaders(game); }   // prueba: como en la Vita
             if (slowThr > 0) vs::watchFrame(game, (SDL_GetPerformanceCounter() - s0) * 1000.0 / freq, slowThr);
             if (game.prof && game.room != roomBefore) game.profDump(); // perfil aislado del frame de cambio de room
             { static int df = std::getenv("VS_DUMPYY") ? std::atoi(std::getenv("VS_DUMPYY")) : -1; if (game.frame == df) vs::yycDumpState(df); }
+            static const int cuenta = std::getenv("VS_CUENTA") ? std::atoi(std::getenv("VS_CUENTA")) : 0;   // prueba: cuantas instancias hay cada N frames
+            if (cuenta > 0 && game.frame % cuenta == 0) std::printf("cuenta %d: %d\n", game.frame, (int)game.insts.size());
             if (hashEvery > 0 && game.frame % hashEvery == 0) std::printf("hash %d %s %016llx\n", game.frame, game.d.rooms[game.room].name.c_str(), (unsigned long long)game.stateHash());
             stepMs += (SDL_GetPerformanceCounter() - s0) * 1000.0 / freq;
             acc -= dt; steps++;
@@ -337,16 +347,18 @@ int main(int argc, char** argv) {
         gfx::setScreen(dw, dh, gWinW, gWinH, 0);
         Uint64 d0 = SDL_GetPerformanceCounter();
         { bool foto = false; for (auto& q : shots) foto |= std::abs(q.first - game.frame) < 3; gfx::setDiscard(!foto && (discardEvery > 0 ? game.frame % discardEvery == 0 : discardEvery < 0 && game.frame % -discardEvery != 0)); }   // negativo: solo se dibuja 1 de cada N
-        bool noDraw = !game.drawEventsEnabled || game.stepAborted;   // draw_enable_drawevent(false) o paso cortado por cambio de sala: no se dibuja (GMS1)
+        static const bool kSoloShot = std::getenv("VS_DIBSHOT") != nullptr; bool sinShot = kSoloShot;   // pruebas: solo dibuja los 8 frames antes de cada captura
+        if (kSoloShot) for (auto& s : shots) if (s.first < 0 || (s.first > 0 && game.frame >= s.first - 8)) sinShot = false;
+        bool noDraw = !game.drawEventsEnabled || game.stepAborted || sinShot;   // draw_enable_drawevent(false) o paso cortado por cambio de sala: no se dibuja (GMS1)
         if (!noDraw) game.draw();
         glFinish();
         double drawMs = (SDL_GetPerformanceCounter() - d0) * 1000.0 / freq;
         game.perfFrame(stepMs, drawMs);
         { uint64_t a0 = SDL_GetPerformanceCounter(); vs::debugTourAfterFrame(game, stepMs, drawMs, stepMs + drawMs);
           if (benchFrom >= 0 && game.frame >= benchFrom) benchAfter += (SDL_GetPerformanceCounter() - a0) * 1000.0 / freq; }
-        if (benchFrom >= 0 && game.frame >= benchFrom) { benchStep += stepMs; benchDraw += drawMs; benchN += steps; }
+        if (benchFrom >= 0 && game.frame >= benchFrom) { benchMs.push_back(stepMs); benchStep += stepMs; benchDraw += drawMs; benchN += steps; }
 #ifdef _WIN32
-        if (samplePath && benchFrom >= 0) { if (!gSampThread) startSampler(); gSampOn = game.frame >= benchFrom; }
+        if (samplePath && benchFrom >= 0 && !std::getenv("VS_SAMPLOGICA")) { if (!gSampThread) startSampler(); gSampOn = game.frame >= benchFrom; }
 #endif
         if (game.prof) { game.profPhase[11] += (SDL_GetPerformanceCounter() - d0) * 1e6 / freq; if (game.profFrames >= 600) game.profDump(); }
         static long renderN = 0; renderN++;   // --shot -N: captura en la imagen N (sirve con el juego en pausa: menu de trucos)
@@ -367,6 +379,7 @@ int main(int argc, char** argv) {
 #ifdef _WIN32
     if (samplePath && gSampThread) stopSampler(samplePath);
 #endif
+    if (!benchMs.empty()) { std::sort(benchMs.begin(), benchMs.end()); std::printf("bench: mediana logica %.3f ms, decil bajo %.3f ms\n", benchMs[benchMs.size() / 2], benchMs[benchMs.size() / 10]); }
     if (benchN) std::printf("bench: logica %.3f ms/frame, render %.3f ms/frame, tras el frame %.3f ms/frame (%ld frames)\n", benchStep / benchN, benchDraw / benchN, benchAfter / benchN, benchN);
     std::printf("fin: frame=%d room=%s instrucciones=%llu\n", game.frame, game.d.rooms[game.room].name.c_str(), (unsigned long long)game.insCount);
     if (dev) SDL_CloseAudioDevice(dev);
