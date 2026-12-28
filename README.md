@@ -61,7 +61,7 @@ Si ya tienes los datos de una versión anterior, instala el VPK encima y listo. 
 **Hacer el tuyo:** descomprime el zip y arrastra la carpeta del juego sobre `VPK_PERSONAL.bat` (Windows y Python 3; sin compilar). Detalles en [docs/DATA.md](docs/DATA.md).
 
 ### Comprobado en la Vita (1.1.1, PCH-1101, VPK público)
-Intro, menú, MODS, Opciones y dos salas del piso 1, unos seis minutos sin cierres. Sin probar: partida completa, jefes, otros pisos y modo vertical con esta versión. El VPK personal de la herramienta no se ha probado en una consola.
+Intro, menú, MODS, Opciones y dos salas del piso 1, unos seis minutos sin cierres. Sin probar: partida completa, jefes, otros pisos y modo vertical con esta versión. El VPK personal hecho con el zip también se probó ahí: arranca sin copiar nada más, carga, menú, logros y dos salas del piso 1, unos seis minutos sin cierres.
 
 ### Controles
 | Botón | Acción |
@@ -106,7 +106,7 @@ A native port in progress: a custom runner that reads **your own copy** of Star 
 
 **Install:** from [releases](https://github.com/Botarguirix/StarofProvidenceVita/releases) get `vsvita.vpk` and install it with VitaShell, then copy the **whole** `assets` folder of your game to `ux0:data/starofprovidence/` (so that `ux0:data/starofprovidence/assets/game.unx` exists) and start the game. The converter is built into the VPK: the first boot prepares the data on the console, no PC conversion needed. Keep `assets` afterwards (music and rooms are read from it). Upgrading: just install the VPK over the old one. The Windows converter is optional (it also adds the achievements list).
 
-**Personal VPK (optional):** `vpk-personal-windows.zip` puts the data from your own copy inside the public VPK, so nothing else has to be copied to the console. Unzip it and drop the game folder onto `VPK_PERSONAL.bat` (Windows and Python 3, no compiling). The result contains the game: **do not share it**. It has not been tested on a console yet.
+**Personal VPK (optional):** `vpk-personal-windows.zip` puts the data from your own copy inside the public VPK, so nothing else has to be copied to the console. Unzip it and drop the game folder onto `VPK_PERSONAL.bat` (Windows and Python 3, no compiling). The result contains the game: **do not share it**. Tested briefly on a real PS Vita (menus, achievements and two first-floor rooms, about six minutes, no crashes).
 
 Everything here was written by AI (Claude Opus 5.6 and Claude Sonnet 5.6, Anthropic, using Claude Code); a person directs and tests on real hardware.
 
